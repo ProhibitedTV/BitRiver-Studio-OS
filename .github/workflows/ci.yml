@@ -49,6 +49,11 @@ jobs:
       - name: Appliance scaffold and hardware report checks
         run: bash test/appliance/check-scaffold.sh
 
+      - name: Validate native OBS acceptance evidence contract
+        run: |
+          python3 -m py_compile test/appliance/native-obs-acceptance.py test/appliance/native_obs_evidence.py
+          python3 test/appliance/test-native-obs-evidence.py -v
+
       - name: Parse image build PowerShell syntax
         shell: pwsh
         run: |
