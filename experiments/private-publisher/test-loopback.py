@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Disposable loopback-only proof of the experimental publisher."""
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def run(*args):
+    subprocess.run(args, check=True, timeout=30, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
+
+def main():
+    binary = str(Path(sys.argv[1]).resolve())
+    # Synthetic test credential, not an actual account or secret.
+    key = "0123456789abcdef" * 3
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        credential = root / "credential"
+        credential.write_text(key + "\n")
+        credential.chmod(0o600)
+        source = root / "source.flv"
+        received = root / "received.flv"
+        run("ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+            "testsrc2=size=160x90:rate=10", "-t", "2", "-c:v", "flv", str(source))
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
+        target = f"rtmp://127.0.0.1:{port}/live"
+        args = [binary, str(source), target, str(credential)]
+        # Reject world-readable credentials, symlinks and malformed contents
+        # before opening input or network. No real publisher is used.
+        link = root / "link"
+        link.symlink_to(credential)
+        for path in (link,):
+            assert subprocess.run([*args[:-1], str(path)], timeout=5,
+                                  capture_output=True).returncode != 0
+        credential.chmod(0o644)
+        assert subprocess.run(args, timeout=5, capture_output=True).returncode != 0
+        credential.chmod(0o600)
+        credential.write_text("invalid\n")
+        assert subprocess.run(args, timeout=5, capture_output=True).returncode != 0
+        credential.write_text(key + "\n")
+
+        receiver = subprocess.Popen(
+            ["ffmpeg", "-nostdin", "-v", "error", "-listen", "1",
+             "-i", target + "/" + key, "-c", "copy", str(received)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        sender = None
+        try:
+            time.sleep(0.5)
+            if receiver.poll() is not None:
+                raise RuntimeError("loopback receiver exited before publish")
+            sender = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            argv = Path(f"/proc/{sender.pid}/cmdline").read_bytes()
+            assert argv and key.encode() not in argv, "credential present in publisher argv"
+            stdout, stderr = sender.communicate(timeout=15)
+            assert key.encode() not in stdout + stderr, "credential printed by publisher"
+            if sender.returncode:
+                raise RuntimeError("publisher failed: " + stderr.decode(errors="replace"))
+            # The receiver may report EOF as an I/O error; verify actual bytes
+            # and decoded video instead of interpreting its exit status alone.
+            receiver.wait(timeout=15)
+            assert received.stat().st_size > 1024
+            run("ffmpeg", "-nostdin", "-v", "error", "-i", str(received),
+                "-map", "0:v:0", "-f", "null", "-")
+        finally:
+            for process in (sender, receiver):
+                if process is not None and process.poll() is None:
+                    process.kill()
+                    process.wait()
+    print("Loopback RTMP remux and sender argv credential isolation passed.")
+
+
+if __name__ == "__main__":
+    main()
