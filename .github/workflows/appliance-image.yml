@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/appliance-image.yml"
       - "deploy/image/**"
+      - "experiments/private-publisher/**"
       - "deploy/systemd/**"
       - "apps/control-api/**"
       - "apps/control-ui/**"
@@ -53,6 +54,13 @@ jobs:
             .owncastVersion == "v0.3.0"
           ' artifacts/image-build-provenance.json
           docker image inspect bitriver/studio-os:ci --format '{{.Id}}'
+
+      - name: Test packaged private publisher inside the assembled OS
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --user 10001:10001 --entrypoint /usr/bin/python3 \
+            -v "$PWD/experiments/private-publisher/test-loopback.py:/tmp/test-loopback.py:ro" \
+            bitriver/studio-os:ci /tmp/test-loopback.py /usr/local/libexec/bitriver/bitriver-private-publisher
 
       - name: Publish non-release build provenance
         if: always()

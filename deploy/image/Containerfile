@@ -42,7 +42,19 @@ COPY packages/shared packages/shared
 RUN npm run build --workspace @bitriver/shared \
   && npm run build --workspace @bitriver/control-ui
 
-# All three image stages are pinned to immutable manifest digests.
+# Build the experimental publisher against the same Fedora release as the
+# appliance. Compilers and development headers never enter the final stage.
+FROM ${FEDORA_BOOTC_IMAGE} AS publisher-build
+WORKDIR /src
+COPY experiments/private-publisher/publisher.c ./publisher.c
+RUN dnf -y install gcc pkgconf-pkg-config libavformat-free-devel \
+    libavcodec-free-devel libavutil-free-devel \
+  && mkdir -p /out \
+  && cc -std=c11 -Wall -Wextra -Werror -O2 -D_FORTIFY_SOURCE=3 \
+      -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now publisher.c \
+      -o /out/bitriver-private-publisher $(pkg-config --cflags --libs libavformat libavcodec libavutil)
+
+# All base images are pinned to immutable manifest digests.
 FROM ${FEDORA_BOOTC_IMAGE}
 
 ARG BITRIVER_SOURCE_REV=unknown
@@ -73,6 +85,7 @@ RUN dnf -y install \
     openssh-server \
     openssl \
     pciutils \
+    python3 \
     pipewire \
     systemd-networkd \
     sway \
@@ -100,11 +113,20 @@ RUN mkdir -p /opt/owncast \
   && ln -sf /opt/owncast/owncast /usr/local/bin/owncast \
   && rm -f /tmp/owncast.zip
 
+# Package for acceptance testing only; no unit or restream hook activates it.
+COPY --from=publisher-build /out/bitriver-private-publisher /usr/local/libexec/bitriver/bitriver-private-publisher
+RUN test -x /usr/local/libexec/bitriver/bitriver-private-publisher \
+  && ldd /usr/local/libexec/bitriver/bitriver-private-publisher > /tmp/publisher-deps \
+  && ! grep -q 'not found' /tmp/publisher-deps \
+  && rm /tmp/publisher-deps \
+  && (rc=0; /usr/local/libexec/bitriver/bitriver-private-publisher >/dev/null 2>&1 || rc=$?; test "$rc" = 2)
+
 COPY --from=api-build /out/bitriverd /usr/local/bin/bitriverd
 COPY --from=api-build /out/bitriver-hw-report /usr/local/bin/bitriver-hw-report
 COPY --from=api-build /out/bitriver-operator-key /usr/local/bin/bitriver-operator-key
 COPY --from=ui-build /src/apps/control-ui/dist /usr/local/share/bitriver/control-ui
 
+COPY scripts/import-bitriver-live-profile.py /usr/local/libexec/bitriver/import-bitriver-live-profile.py
 COPY deploy/systemd/ /usr/lib/systemd/system/
 COPY deploy/image/rootfs-overlay/ /
 

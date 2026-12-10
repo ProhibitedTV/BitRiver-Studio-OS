@@ -181,6 +181,12 @@ func validateManagedConfig(config model.ControlConfig) error {
 		if destination.Name == "" {
 			return fmt.Errorf("mediaRouter.publishDestinations.name is required")
 		}
+		if err := model.ValidatePublishTarget(destination); err != nil {
+			return fmt.Errorf("destination %q publish URL: %w", destination.ID, err)
+		}
+		if err := model.ValidateStreamKeyFile(destination); err != nil {
+			return fmt.Errorf("destination %q credential reference: %w", destination.ID, err)
+		}
 		switch destination.Protocol {
 		case "rtmp":
 			if !strings.HasPrefix(destination.TargetURL, "rtmp://") && !strings.HasPrefix(destination.TargetURL, "rtmps://") {
@@ -257,12 +263,12 @@ func hasEnabledDestinations(destinations []model.ConfigMediaDestination) bool {
 	return false
 }
 
-func destinationDetail(enabled bool, connected bool) string {
+func destinationDetail(enabled bool, ingestReady bool) string {
 	if !enabled {
 		return "Destination is disabled"
 	}
-	if connected {
-		return "Media router is fanning out program output"
+	if ingestReady {
+		return "Local program ingest is ready; remote publish is unverified"
 	}
 	return "Waiting for local program ingest"
 }

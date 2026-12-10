@@ -1,0 +1,15 @@
+# Disposable acceptance image only. Never included in the appliance.
+# The workflow supplies the exact reviewed bootc manifest from releases.lock.
+ARG FEDORA_BOOTC_IMAGE
+FROM ${FEDORA_BOOTC_IMAGE}
+
+RUN dnf -y install gcc pkgconf-pkg-config libavformat-free-devel \
+    libavcodec-free-devel libavutil-free-devel ffmpeg-free python3 shadow-utils \
+    && dnf clean all
+WORKDIR /opt/private-publisher-test
+COPY experiments/private-publisher/publisher.c experiments/private-publisher/test-loopback.py ./
+RUN cc -std=c11 -Wall -Wextra -Werror -O2 publisher.c \
+    -o /usr/local/bin/private-publisher $(pkg-config --cflags --libs libavformat libavcodec libavutil) \
+    && useradd --uid 10001 --create-home publisher-test
+USER publisher-test
+ENTRYPOINT ["python3", "/opt/private-publisher-test/test-loopback.py", "/usr/local/bin/private-publisher"]
