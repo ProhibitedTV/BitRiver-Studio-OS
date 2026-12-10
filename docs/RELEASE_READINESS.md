@@ -159,8 +159,28 @@ resolved the official Fedora 44 tag to
 `VERSION_ID=44`. This is an immutable replacement, not a mutable release
 build or a successful install/boot test. The lock, Containerfile, image builder
 wrapper, drift guard and image workflow assertions are rotated atomically.
-Fresh full-image and UEFI/VirtualBox validation must still pass before claiming
-restored installable artifacts.
+Full-image and UEFI/VirtualBox validation for the replacement digest now
+passed in GitHub Actions on PR #21. This **does not** establish installer
+disk installation, update origin/rollback, or physical hardware readiness.
+
+## Installer ISO: proof-of-concept workstream
+
+A full UEFI smoke on merged security PR #26 subsequently passed. Its on-disk ISO installation, user-visible claim flow and signed rollback remain separate open acceptance gates.
+
+- [ ] Generate an experimental Fedora 44 offline `generic-iso` installer with
+      independent Anaconda boot container and embedded BitRiver OCI payload.
+      Initial CI intentionally uploads **only evidence**, not the ISO.
+- [ ] Boot ISO under UEFI to a **manual** installer, verify there is no
+      unattended repartitioning, and install to a disposable blank VM disk.
+- [ ] Detach ISO, reboot into the installed BitRiver OS and verify the
+      API/systemd services, firstboot identity and persistent recording paths.
+- [ ] Replace the development-only `localhost` payload update target with
+      a real version-pinned, signed remote origin; verify safe updates and
+      failed-update rollback before publishing installable media.
+- [ ] Verify license inventory, signatures and physical hardware matrix.
+
+See [ISO installer roadmap](ISO_INSTALLER_ROADMAP.md). The VirtualBox VDI
+preview is **not** evidence that the ISO installation flow is safe.
 
 ### Headless authentication test does not require OBS readiness
 

@@ -82,6 +82,10 @@ jq -e '
   (.capabilities.recommendedForMvp | type == "boolean")
 ' "${tmp_dir}/capabilities.json" >/dev/null
 
+# Separately verify that the ISO proof of concept cannot quietly become an
+# unattended installer or sneak a network-only payload into the workflow.
+bash test/appliance/check-iso-scaffold.sh
+
 echo 'Building offline operator recovery command...'
 (
   cd apps/control-api
