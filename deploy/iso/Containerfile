@@ -1,7 +1,7 @@
 # EXPERIMENTAL ISO installer environment, deliberately separate from the
 # production BitRiver bootc payload. Keep Fedora aligned with the locked
 # base in deploy/image/releases.lock.json.
-ARG FEDORA_BOOTC_IMAGE=quay.io/fedora/fedora-bootc@sha256:21be546e96dd831f5c92ecd0c84ea54205b2659a1724d1efa0b24ba465bc1556
+ARG FEDORA_BOOTC_IMAGE=quay.io/fedora/fedora-bootc@sha256:8a4665f313f152f6c54089c5b192c23f37058fe67815a386ebedfbc13e167d97
 FROM ${FEDORA_BOOTC_IMAGE}
 
 # Fedora Anaconda and generic-iso boot requirements. The bare "anaconda"
