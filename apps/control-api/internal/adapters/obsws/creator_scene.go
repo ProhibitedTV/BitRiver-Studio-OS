@@ -36,11 +36,17 @@ func (client *Client) InstallBrowserScene(ctx context.Context, sceneName, inputN
 		if err != nil {
 			return fmt.Errorf("check OBS output safety: %w", err)
 		}
-		var status struct { Active bool `json:"outputActive"` }
-		if err := decodeJSON(payload, &status); err != nil {
-			return fmt.Errorf("decode OBS output state: %w", err)
+		var status struct {
+			Active *bool `json:"outputActive"`
 		}
-		if status.Active {
+		if err := decodeJSON(payload, &status); err != nil {
+			return fmt.Errorf("decode OBS output state (%s): %w", command, err)
+		}
+		// A missing or null outputActive is unknown, not evidence that OBS is idle.
+		if status.Active == nil {
+			return fmt.Errorf("cannot verify OBS output safety: %s omitted a boolean outputActive", command)
+		}
+		if *status.Active {
 			return adapters.ErrSceneInstallBusy
 		}
 	}
