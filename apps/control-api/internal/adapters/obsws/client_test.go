@@ -222,6 +222,8 @@ type fakeOBSServer struct {
 	invalidOutputRequest string
 	invalidOutputValue   any
 	omitOutputActive     bool
+	invalidInventoryRequest string
+	invalidInventoryPayload map[string]any
 	streamActive        bool
 	recordActive        bool
 	recordPath          string
@@ -485,6 +487,9 @@ func (server *fakeOBSServer) handleRequest(requestType string, requestData map[s
 			},
 		}, nil
 	case "GetSceneList":
+		if server.invalidInventoryRequest == "GetSceneList" {
+			return server.invalidInventoryPayload, nil
+		}
 		scenes := make([]map[string]any, 0, len(server.scenes))
 		for i, name := range server.scenes {
 			scenes = append(scenes, map[string]any{"sceneIndex": i, "sceneName": name})
@@ -530,6 +535,9 @@ func (server *fakeOBSServer) handleRequest(requestType string, requestData map[s
 		}
 		return map[string]any{"inputKinds": []string{"pulse_input_capture", "browser_source"}}, nil
 	case "GetInputList":
+		if server.invalidInventoryRequest == "GetInputList" {
+			return server.invalidInventoryPayload, nil
+		}
 		inputs := make([]map[string]any, 0, len(server.inputs))
 		for _, input := range server.inputs {
 			inputs = append(inputs, map[string]any{
