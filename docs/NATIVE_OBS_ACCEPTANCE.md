@@ -76,3 +76,21 @@ The script has not yet been run against a graphical appliance.
 The evidence contract can be tested without OBS or external dependencies:
 
     python3 test/appliance/test-native-obs-evidence.py
+
+## Authenticated guest prerequisite
+
+The control API now accepts `-obs-websocket-password-file /private/path`
+for OBS authentication without passing the password value on argv. The file
+must be a private regular file (no group/other permission bits, no final
+symlink, at most 4096 bytes, one nonempty line). Keep its parent directory
+under trusted administrator or systemd control. The legacy password flag
+and password-file option are mutually exclusive. The service does not yet
+provision this credential automatically.
+
+The remaining graphical CI runner must configure the disposable guest's
+OBS websocket authentication and supply the matching private password file
+to the API using a guest-only systemd override, without weakening OBS auth
+or adding any real credential to a command line. It must verify that the
+actual sway/OBS session starts on the guest display and that OBS can load
+the browser plugin. The new file-reader tests are not evidence that those
+native prerequisites have been satisfied.
