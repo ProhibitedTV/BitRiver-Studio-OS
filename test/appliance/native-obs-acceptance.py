@@ -22,6 +22,7 @@ import uuid
 
 import websocket
 from PIL import Image, ImageStat
+from native_obs_evidence import SHA, guest_state, read_previous, write_evidence
 
 ASSET = "scenes/starting-soon.html"
 TITLE = "BitRiver native acceptance"
@@ -114,7 +115,8 @@ def capture(obs, directory):
             if image.size != (960, 540):
                 raise RuntimeError("unexpected screenshot size")
             if max(ImageStat.Stat(image.convert("RGB")).stddev) > 5:
-                directory.write_bytes(raw)
+                with directory.open("xb") as output:
+                    output.write(raw)
                 return
         time.sleep(1)
     raise RuntimeError("OBS source remained uniform; visual acceptance failed")
@@ -129,12 +131,30 @@ def main():
     p.add_argument("--obs-port", type=int, default=4455)
     p.add_argument("--api-port", type=int, default=8080)
     p.add_argument("--evidence", type=Path, required=True)
+    p.add_argument("--guest-state-file", type=Path, required=True)
+    p.add_argument("--source-revision", required=True)
+    p.add_argument("--manifest", type=Path, required=True)
+    p.add_argument("--previous-manifest", type=Path)
     args = p.parse_args()
+    if not SHA.fullmatch(args.source_revision):
+        p.error("--source-revision must be the exact 40-character appliance source SHA")
+    if args.manifest.parent.resolve() != args.evidence.parent.resolve():
+        p.error("manifest and screenshot must share an evidence directory")
+    if args.manifest.exists() or args.evidence.exists():
+        p.error("refusing to overwrite existing evidence")
+    state = guest_state(args.guest_state_file)
+    if args.phase == "verify":
+        if not args.previous_manifest:
+            p.error("--previous-manifest required for verify")
+        read_previous(args.previous_manifest, state, args.source_revision)
+    elif args.previous_manifest:
+        p.error("--previous-manifest only applies to verify")
     if args.phase == "install" and not args.operator_key_file:
         p.error("--operator-key-file required for install")
     obs = OBS(args.obs_port, private_text(args.obs_password_file))
     try:
         obs.idle()
+        version = obs.request("GetVersion")["obsVersion"]
         before = obs.request("GetCurrentProgramScene")["currentProgramSceneName"]
         scenes = obs.request("GetSceneList")["scenes"]
         exists = any(s["sceneName"] == SCENE for s in scenes)
@@ -154,6 +174,8 @@ def main():
         settings = obs.request("GetInputSettings", inputName=SOURCE)
         if settings.get("inputKind") != "browser_source":
             raise RuntimeError("installed input is not a native Browser Source")
+        if (settings["inputSettings"].get("width"), settings["inputSettings"].get("height")) != (1920, 1080):
+            raise RuntimeError("unexpected browser source dimensions")
         from urllib.parse import urlsplit, parse_qs
         url = urlsplit(settings["inputSettings"]["url"])
         if url.scheme != "file" or url.netloc or not url.path.endswith("/" + ASSET):
@@ -170,6 +192,10 @@ def main():
         finally:
             obs.idle()
             obs.request("SetCurrentProgramScene", sceneName=before)
+        if obs.request("GetCurrentProgramScene")["currentProgramSceneName"] != before:
+            raise RuntimeError("original program scene was not restored")
+        obs.idle()
+        write_evidence(args.manifest, args.evidence, state, args.source_revision, args.phase, version)
         print(f"PASS: native OBS {args.phase} phase; source screenshot is nonuniform; visual review still required")
     finally:
         obs.ws.close()
