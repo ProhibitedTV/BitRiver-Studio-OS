@@ -13,7 +13,7 @@ RUN dnf -y install \
       dracut-config-generic dracut-network dracut-live \
       grub2-efi-x64-cdboot grub2-common grub2-pc-modules \
       plymouth default-fonts-core-sans default-fonts-other-sans \
-      google-noto-sans-cjk-fonts net-tools xdpyinfo xwininfo \
+      google-noto-sans-cjk-fonts net-tools xdpyinfo xwininfo xhost \
       xorrisofs squashfs-tools implantisomd5 \
       podman python3 jq \
     && dnf clean all
@@ -22,7 +22,7 @@ RUN dnf -y install \
 # browser-based Anaconda frontend. Do not rely on weak RPM dependencies.
 RUN rpm -q anaconda-webui firefox xdpyinfo xwininfo \
     && test -x /usr/libexec/anaconda/webui-desktop \
-    && command -v firefox && command -v xdpyinfo && command -v xwininfo
+    && command -v firefox && command -v xdpyinfo && command -v xwininfo && command -v xhost
 
 # The generic Fedora profile selects Slitherer (Chromium), which exited when
 # launched as root in the actual ISO smoke. Choose Firefox WITHOUT disabling
@@ -43,6 +43,12 @@ COPY deploy/iso/patch-webui-profile.py /tmp/patch-webui-profile.py
 RUN python3 /tmp/patch-webui-profile.py /usr/libexec/anaconda/webui-desktop \
     && bash -n /usr/libexec/anaconda/webui-desktop \
     && rm /tmp/patch-webui-profile.py
+
+# Live-installer-only, dedicated account grant; no production display ACL change.
+COPY deploy/iso/patch-webui-display.py /tmp/patch-webui-display.py
+RUN python3 /tmp/patch-webui-display.py /usr/libexec/anaconda/webui-desktop \
+    && bash -n /usr/libexec/anaconda/webui-desktop \
+    && rm /tmp/patch-webui-display.py
 
 # New image-builder generic-iso requires UEFI boot media in the bootc image.
 RUN mkdir -p /boot/efi && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
