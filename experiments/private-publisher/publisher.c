@@ -71,10 +71,16 @@ int main(int argc, char **argv) {
         fputs("usage: publisher INPUT RTMP_SERVER KEY_FILE\n", stderr);
         return 2;
     }
-    /* This proof intentionally supports one RTMP(S) output, not tee. */
+    /* Until certificate chain AND hostname checks are proven on the exact
+     * appliance TLS backend, refuse RTMPS rather than risk sending a key
+     * to an unauthenticated peer. Never fall back to plaintext. */
     const char *target = argv[2];
-    if (!(strncmp(target, "rtmp://", 7) == 0 ||
-          strncmp(target, "rtmps://", 8) == 0) ||
+    if (strncmp(target, "rtmps://", 8) == 0) {
+        fputs("RTMPS disabled pending verified TLS peer identity\n", stderr);
+        return 2;
+    }
+    /* Plain RTMP is suitable only for the current isolated test path. */
+    if (strncmp(target, "rtmp://", 7) != 0 ||
         strpbrk(target, "@?#|[]\\ \r\n\t")) {
         fputs("invalid publisher target\n", stderr);
         return 2;
