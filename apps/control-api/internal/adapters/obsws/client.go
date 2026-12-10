@@ -79,6 +79,7 @@ type Client struct {
 	reconnectMax     time.Duration
 	requestRetries   int
 
+	installMu   sync.Mutex
 	mu          sync.RWMutex
 	version     adapters.OBSVersion
 	snapshot    adapters.OBSSnapshot
@@ -207,7 +208,7 @@ func (client *Client) RecordStatus(ctx context.Context) (adapters.OBSRecordStatu
 }
 
 func (client *Client) StartStream(ctx context.Context) error {
-	return client.simpleRequest(ctx, "StartStream", nil)
+	return client.startOutput(ctx, "StartStream")
 }
 
 func (client *Client) StopStream(ctx context.Context) error {
@@ -215,7 +216,21 @@ func (client *Client) StopStream(ctx context.Context) error {
 }
 
 func (client *Client) StartRecording(ctx context.Context) error {
-	return client.simpleRequest(ctx, "StartRecord", nil)
+	return client.startOutput(ctx, "StartRecord")
+}
+
+// Serialize output starts with scene installation on this client. Refuse a
+// concurrent start instead of queuing a surprise broadcast after installation.
+// Output stops intentionally remain available.
+func (client *Client) startOutput(ctx context.Context, command string) error {
+	if !client.installMu.TryLock() {
+		return errors.New("another OBS output start or scene installation is in progress; retry when idle")
+	}
+	defer client.installMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return client.simpleRequest(ctx, command, nil)
 }
 
 func (client *Client) StopRecording(ctx context.Context) error {
