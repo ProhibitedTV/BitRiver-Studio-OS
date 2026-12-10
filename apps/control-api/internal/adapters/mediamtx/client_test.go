@@ -213,8 +213,25 @@ func TestSnapshotNormalizesPathsSessionsAndDestinationState(t *testing.T) {
 	if len(snapshot.Paths) != 2 {
 		t.Fatalf("unexpected path count: %d", len(snapshot.Paths))
 	}
-	if !snapshot.Destinations[0].Connected {
-		t.Fatal("expected primary destination to be marked connected when ingest is ready")
+	// A ready local ingest must not activate a default external destination.
+	if len(snapshot.Destinations) != 1 || snapshot.Destinations[0].Enabled || snapshot.Destinations[0].Connected {
+		t.Fatalf("disabled default destination must remain inactive: %+v", snapshot.Destinations)
+	}
+
+	// Exercise explicitly enabled routing using a reserved, non-production
+	// endpoint. The fake runner and HTTP fixture never publish media.
+	config := model.DefaultConfig()
+	config.MediaRouter.PublishDestinations[0].TargetURL = "rtmp://live.example.test/app"
+	config.MediaRouter.PublishDestinations[0].Enabled = true
+	if _, err := client.ApplyConfig(context.Background(), "gen-explicit-enable", config); err != nil {
+		t.Fatalf("apply explicit destination: %v", err)
+	}
+	enabledSnapshot, err := client.Snapshot(context.Background())
+	if err != nil {
+		t.Fatalf("enabled snapshot: %v", err)
+	}
+	if len(enabledSnapshot.Destinations) != 1 || !enabledSnapshot.Destinations[0].Enabled || !enabledSnapshot.Destinations[0].Connected {
+		t.Fatalf("expected enabled destination to reflect local ingest readiness: %+v", enabledSnapshot.Destinations)
 	}
 	if len(snapshot.Sessions) != 1 {
 		t.Fatalf("unexpected session count: %d", len(snapshot.Sessions))
