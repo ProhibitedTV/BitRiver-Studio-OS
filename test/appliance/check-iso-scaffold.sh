@@ -53,6 +53,28 @@ for unexpected in ("unrecognized", old + old, new):
     else:
         raise AssertionError("unexpected launcher layout accepted")
 PY
+python3 - <<'PY'
+import runpy
+import subprocess
+mod = runpy.run_path("deploy/iso/patch-webui-display.py")
+patch = mod["patch"]
+fixture = 'if true; then\n' + mod["LAUNCH"] + '\nfi\ncleanup() {\n' + mod["CLEANUP"] + '\n}\n'
+candidate = patch(fixture)
+subprocess.run(["bash", "-n"], input=candidate, text=True, check=True)
+assert "xhost +SI:localuser:bitriver-installer" in candidate
+assert "xhost -SI:localuser:bitriver-installer" in candidate
+assert "MOZ_ENABLE_WAYLAND=0" in candidate
+assert '!= bitriver-installer' in candidate
+assert "dedicated account cannot connect" in candidate
+for unknown in ("unrecognized", fixture + fixture, candidate):
+    try:
+        patch(unknown)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unexpected display launcher accepted")
+PY
+grep -Fq 'python3 /tmp/patch-webui-display.py /usr/libexec/anaconda/webui-desktop' deploy/iso/Containerfile
 grep -Fq 'python3 /tmp/patch-webui-profile.py /usr/libexec/anaconda/webui-desktop' deploy/iso/Containerfile
 grep -Fq 'test -x /var/lib/bitriver-installer-browser/.anaconda/firefox-profile' deploy/iso/iso-browser-probe.sh
 test -s deploy/iso/99-bitriver-browser.conf
