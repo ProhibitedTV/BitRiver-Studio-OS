@@ -26,8 +26,6 @@ for sample in $(seq 1 22); do
   fi
   # Query Xwayland using the same unprivileged account as Firefox.
   # Do not emit window names, titles, cookies, environment or raw output.
-  x11_connectable=unavailable
-  x11_windows=unavailable
   profile_traversable=unavailable
   root_runtime_mode=unavailable
   if [[ "$browser_uid" != missing ]] && command -v runuser >/dev/null 2>&1; then
@@ -38,19 +36,13 @@ for sample in $(seq 1 22); do
     if runuser -u bitriver-installer -- test -x /var/lib/bitriver-installer-browser/.anaconda/firefox-profile 2>/dev/null; then
       profile_traversable=yes
     fi
-    if command -v xdpyinfo >/dev/null 2>&1; then
-      x11_connectable=no
-      if timeout 3 runuser -u bitriver-installer -- env DISPLAY=:1 xdpyinfo >/dev/null 2>&1; then
-        x11_connectable=yes
-        if command -v xwininfo >/dev/null 2>&1; then
-          # Count is derived in-memory; full window info is never logged.
-          windows="$(timeout 3 runuser -u bitriver-installer -- env DISPLAY=:1 xwininfo -root -tree 2>/dev/null || true)"
-          count="$(printf '%s\n' "$windows" | sed -nE 's/^[[:space:]]*([0-9]+) children:.*/\1/p' | head -n 1)"
-          if [[ "$count" =~ ^[0-9]+$ ]]; then x11_windows="$count"; fi
-          unset windows count
-        fi
-      fi
-    fi
+
+  fi
+  # The helper reproduces the observed Firefox environment as its own UID.
+  # Only enumerated status fields and a numeric window count leave the helper.
+  session_status="$(python3 /usr/libexec/bitriver/probe-browser-session.py 2>/dev/null || true)"
+  if [[ ! "$session_status" =~ ^session_seen=(yes|no)\ x11_connectable=(yes|no|unavailable)\ x11_windows=([0-9]+|unavailable)\ xauth_present=(yes|no)\ xauth_readable=(yes|no|unavailable)\ wayland_present=(yes|no)\ wayland_socket_access=(yes|no|unavailable)$ ]]; then
+    session_status='session_seen=no x11_connectable=unavailable x11_windows=unavailable xauth_present=no xauth_readable=unavailable wayland_present=no wayland_socket_access=unavailable'
   fi
   browser_log_errors=unavailable
   if [[ -r /tmp/webui-browser.log ]]; then
@@ -58,8 +50,8 @@ for sample in $(seq 1 22); do
       /tmp/webui-browser.log 2>/dev/null || true)"
     [[ -n "$browser_log_errors" ]] || browser_log_errors=0
   fi
-  printf 'BITRIVER_ISO_PROBE sample=%s firefox_unprivileged=%s xwayland=%s cockpit_http=%s browser_error_count=%s x11_connectable=%s x11_windows=%s root_runtime_mode=%s firefox_profile_traversable=%s\n' \
+  printf 'BITRIVER_ISO_PROBE sample=%s firefox_unprivileged=%s xwayland=%s cockpit_http=%s browser_error_count=%s root_runtime_mode=%s firefox_profile_traversable=%s %s\n' \
     "$sample" "$firefox" "$xwayland" "$http_code" "$browser_log_errors" \
-    "$x11_connectable" "$x11_windows" "$root_runtime_mode" "$profile_traversable"
+    "$root_runtime_mode" "$profile_traversable" "$session_status"
   sleep 20
 done
