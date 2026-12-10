@@ -115,7 +115,13 @@ int main(int argc, char **argv) {
     if (!in) goto done;
     in->interrupt_callback = interrupt;
     arm(&io, IO_TIMEOUT_US);
-    if (avformat_open_input(&in, argv[1], NULL, NULL) < 0) goto done;
+    /* Local MediaMTX ingest uses TCP interleaving to avoid UDP port
+     * negotiation and accidental transport fallback. */
+    if (strncmp(argv[1], "rtsp://", 7) == 0 &&
+        av_dict_set(&options, "rtsp_transport", "tcp", 0) < 0) goto done;
+    if (avformat_open_input(&in, argv[1], NULL, &options) < 0) goto done;
+    if (av_dict_get(options, "rtsp_transport", NULL, 0)) goto done;
+    av_dict_free(&options);
     arm(&io, IO_TIMEOUT_US);
     if (avformat_find_stream_info(in, NULL) < 0) goto done;
     stage = "output setup";
