@@ -115,3 +115,46 @@ func TestInstallBrowserSceneRejectsMissingPluginWithoutMutation(t *testing.T) {
 		t.Fatalf("plugin failure mutated OBS scene state: %#v", server.scenes)
 	}
 }
+
+func TestOutputStartsRefuseConcurrentSceneInstallation(t *testing.T) {
+	t.Parallel()
+	server := newFakeOBSServer(t)
+	defer server.Close()
+	client := New(server.URL(), server.password,
+		WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))),
+		WithTimeouts(500*time.Millisecond, 500*time.Millisecond))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// Hold the same lock as InstallBrowserScene to model an in-flight
+	// installation without timing-dependent sleeps or a real broadcast.
+	client.installMu.Lock()
+	streamErr := client.StartStream(ctx)
+	recordErr := client.StartRecording(ctx)
+	client.installMu.Unlock()
+	for name, err := range map[string]error{"stream": streamErr, "recording": recordErr} {
+		if err == nil || !strings.Contains(err.Error(), "in progress") {
+			t.Fatalf("%s start should be refused during scene installation: %v", name, err)
+		}
+	}
+	server.mu.Lock()
+	started := server.streamActive || server.recordActive
+	server.mu.Unlock()
+	if started {
+		t.Fatal("concurrent request started an output")
+	}
+
+	// A new, explicit request after the lock is released works normally.
+	if err := client.StartStream(ctx); err != nil {
+		t.Fatalf("start stream after installation: %v", err)
+	}
+	if err := client.StopStream(ctx); err != nil {
+		t.Fatalf("stop stream: %v", err)
+	}
+	if err := client.StartRecording(ctx); err != nil {
+		t.Fatalf("start recording after installation: %v", err)
+	}
+	if err := client.StopRecording(ctx); err != nil {
+		t.Fatalf("stop recording: %v", err)
+	}
+}
