@@ -26,3 +26,7 @@ are **illustrations**, not screenshots. Do not pass them off as runtime evidence
 
 Never commit operator keys, API session cookies, real user data, VM SSH keys,
 test QCOW2 disks, or live stream secrets alongside images.
+
+### Capture freshness
+
+The committed screenshots record source revision `014b7be6398005cf0baeaa4bca4ffd16b2fa9aa8` and successful [capture run 44237870079](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/44237870079). They demonstrate a real historical running appliance, not the current main revision. After the Fedora base recovery in PR #27, refresh the capture from the reconciled branch; preserve this provenance until a new capture succeeds.
