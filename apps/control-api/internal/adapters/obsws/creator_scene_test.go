@@ -158,3 +158,48 @@ func TestOutputStartsRefuseConcurrentSceneInstallation(t *testing.T) {
 		t.Fatalf("stop recording: %v", err)
 	}
 }
+
+func TestInstallBrowserSceneRejectsIncompleteCollisionInventory(t *testing.T) {
+	t.Parallel()
+	for _, inventory := range []struct {
+		command string
+		field string
+	}{
+		{"GetSceneList", "scenes"},
+		{"GetInputList", "inputs"},
+	} {
+		for _, variant := range []struct {
+			name string
+			payload map[string]any
+		}{
+			{"missing", map[string]any{}},
+			{"null", map[string]any{inventory.field: nil}},
+			{"wrong type", map[string]any{inventory.field: "unknown"}},
+			{"missing name", map[string]any{inventory.field: []map[string]any{{}}}},
+		} {
+			t.Run(inventory.command+"/"+variant.name, func(t *testing.T) {
+				server := newFakeOBSServer(t)
+				defer server.Close()
+				server.mu.Lock()
+				server.invalidInventoryRequest = inventory.command
+				server.invalidInventoryPayload = variant.payload
+				server.mu.Unlock()
+				client := New(server.URL(), server.password,
+					WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))),
+					WithTimeouts(500*time.Millisecond, 500*time.Millisecond))
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				err := client.InstallBrowserScene(ctx, "BitRiver - Test", "BitRiver overlay - test", "file:///tmp/test.html", 1920, 1080)
+				if err == nil {
+					t.Fatal("incomplete collision inventory must reject installation")
+				}
+				server.mu.Lock()
+				defer server.mu.Unlock()
+				if len(server.scenes) != 3 || server.lastBrowserURL != "" ||
+					server.currentProgramScene != "Starting Soon" {
+					t.Fatal("invalid inventory caused OBS mutation")
+				}
+			})
+		}
+	}
+}
