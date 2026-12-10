@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/resource.h>
+#include <sys/prctl.h>
 #include <unistd.h>
 #include <libavformat/avformat.h>
 #include <libavutil/avutil.h>
@@ -62,6 +64,13 @@ int main(int argc, char **argv) {
     /* Suppress library diagnostics: URLs and protocol errors may contain
      * credentials. Only fixed stage names are reported by this prototype. */
     av_log_set_level(AV_LOG_QUIET);
+    /* Prevent core dumps and ordinary same-UID ptrace/proc memory reads.
+     * Privileged administrators and the kernel are still trusted. */
+    stage = "process hardening";
+    const struct rlimit core_limit = {0, 0};
+    if (setrlimit(RLIMIT_CORE, &core_limit) != 0 ||
+        prctl(PR_SET_DUMPABLE, 0L, 0L, 0L, 0L) != 0) goto done;
+    stage = "credential validation";
     if (read_key(argv[3], key) < 0) goto done;
 
     stage = "input";
