@@ -38,7 +38,7 @@ export function parseBitRiverLiveProfile(raw: string): BitRiverLiveProfile {
   ) {
     throw new Error("Unexpected profile fields or version. Export again from your BitRiver-Live creator page.");
   }
-  if (/[|\[\]#?\\\s]/.test(data.rtmpServer)) {
+  if (/[|[\]#?\\\s]/.test(data.rtmpServer)) {
     throw new Error("RTMP server contains an invalid delimiter or credential.");
   }
   let ingest: URL;
