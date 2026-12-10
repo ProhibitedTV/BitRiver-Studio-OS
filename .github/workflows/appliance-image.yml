@@ -62,6 +62,22 @@ jobs:
             -v "$PWD/experiments/private-publisher/test-loopback.py:/tmp/test-loopback.py:ro" \
             bitriver/studio-os:ci /tmp/test-loopback.py /usr/local/libexec/bitriver/bitriver-private-publisher
 
+      - name: Prove isolated MediaMTX dual-output lifecycle
+        run: |
+          # Generate a disposable H.264/AAC fixture on the runner; Fedora
+          # only needs to demux and remux these codecs inside the appliance.
+          ffmpeg -nostdin -v error -f lavfi -i testsrc2=size=160x90:rate=15 \
+            -f lavfi -i sine=frequency=440:sample_rate=48000 -t 3 \
+            -c:v libx264 -pix_fmt yuv420p -g 15 -c:a aac \
+            /tmp/bitriver-lifecycle-fixture.mp4
+          chmod 0644 /tmp/bitriver-lifecycle-fixture.mp4
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --user 10001:10001 --entrypoint /usr/bin/python3 \
+            --tmpfs /var/lib/bitriver/secrets/stream-keys:rw,mode=0700,uid=10001,gid=10001 \
+            -v /tmp/bitriver-lifecycle-fixture.mp4:/tmp/fixture.mp4:ro \
+            -v "$PWD/experiments/private-publisher/test-mediamtx-lifecycle.py:/tmp/test-lifecycle.py:ro" \
+            bitriver/studio-os:ci /tmp/test-lifecycle.py /tmp/fixture.mp4
+
       - name: Publish non-release build provenance
         if: always()
         uses: actions/upload-artifact@v4
