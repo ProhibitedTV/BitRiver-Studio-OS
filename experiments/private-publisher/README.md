@@ -2,7 +2,7 @@
 
 This is a **non-production, unwired** single-output libavformat remux proof.
 It does not replace the installed MediaMTX/FFmpeg tee worker or enable a
-new destination. It accepts an input URL or file, a key-free RTMP(S) server
+new destination. It accepts an input URL or file, a key-free RTMP server
 URL and a credential file path. The credential value is read in-process,
 not accepted on argv or printed. The file must be a regular, same-owner,
 0600 file with a 48-character hex key (optional final LF). Library logging
@@ -23,7 +23,7 @@ locked Fedora 44 base. That job runs as an unprivileged user with Docker
 network isolation (loopback only), without adding a compiler or worker
 to the actual OS image. The worker also refuses to start if it cannot
 disable core dumps and ordinary same-UID process memory inspection.
-These extensions are pending their own CI validation.
+The extended Ubuntu and Fedora proof passed in workflow 48645153910.
 
 Before integration: reproduce the result using the Fedora runtime packages;
 test live RTSP ingest, production codec combinations, RTMPS
@@ -47,8 +47,7 @@ A/V test inside the assembled image with networking disabled and an
 unprivileged UID. No compiler, test dependencies or activation unit are
 copied from the builder. The existing restream hook remains unchanged;
 the binary is inert until a later independently reviewed integration.
-The earlier Fedora experiment passed; the assembled-image proof is new
-and must pass before this packaging branch is integrated.
+The assembled-image proof passed in [run 48663266850](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/48663266850); boot and integration gates remain separate.
 
 ## Bounded I/O candidate
 
@@ -65,3 +64,20 @@ interrupt callback; DNS resolution, unsupported transports and cleanup
 may still require an independent supervisor-enforced termination limit.
 RTMPS certificate and hostname validation are not yet proven, and no
 production activation is included. The new tests must pass before merging.
+
+The initial bounded-I/O revision `c3d8f9ee000acf84f371dca322aac38a75617d89`
+passed assembled-image A/V, stalled-handshake deadline and SIGTERM tests in
+[run 48663933428](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/48663933428).
+
+### TLS acceptance gate
+
+The FFmpeg 7.1 [OpenSSL backend](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavformat/tls_openssl.c)
+explicitly notes that enabling peer verification does not check whether the
+certificate matches the requested hostname. This is an upstream backend
+limitation, not evidence of the exact appliance's backend configuration.
+Until the actual runtime passes positive trusted/matching-host and negative
+untrusted/wrong-host certificate tests, RTMPS is rejected before any
+connection or credential read. There is no automatic plaintext fallback.
+Plain RTMP is not encrypted and remains appropriate only for isolated
+acceptance or explicitly trusted local transport. Never enable external
+production publishing on the basis of this experimental proof.
