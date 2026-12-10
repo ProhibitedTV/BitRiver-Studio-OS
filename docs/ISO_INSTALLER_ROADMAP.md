@@ -290,3 +290,11 @@ The Fedora 44 WebUI launcher log shows `pkexec` running Firefox as UID 970 with 
 
 These fields are diagnostic, **not automated installation proof**. Even a green X11 check would not establish a visible installation screen; those release blockers remain separate. The builder and smoke tests continue using only an isolated disposable QEMU disk with network disabled.
 
+
+## Installer profile isolation follow-up (2026-12-10)
+
+[Exact-head ISO run 44662882407](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/44662882407) failed the graphical gate with a solid framebuffer, inaccessible X11 probe, and non-traversable Firefox profile. The installed RPM was `anaconda-webui-68-1.fc44.noarch`. Review of [upstream WebUI 68 launcher](https://github.com/rhinstaller/anaconda-webui/blob/68/webui-desktop) confirms profile preparation inherits the invoking runtime directory but uses pkexec to create it as the unprivileged browser account.
+
+The installer-only guarded patch now redirects the Firefox profile to the dedicated browser account's home and runs profile cleanup as that same account. Unexpected upstream launcher layouts fail the build; no root-runtime chmod, X11 ACL relaxation, sandbox bypass, or disk-selection changes are made. The diagnostic probe now checks the new profile location. The X11 test is still independent and may fail because its environment differs from the actual browser's; this change does not prove compositor access or a functional UI.
+
+Reconcile the ISO Containerfile digest with [PR #27](https://github.com/ProhibitedTV/BitRiver-Studio-OS/pull/27) after the base refresh is integrated. Run the required isolated UEFI smoke again, inspect actual installer imagery, and keep interactive disk installation, offline reboot and persistence gates open until independently demonstrated.
