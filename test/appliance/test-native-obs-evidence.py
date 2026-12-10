@@ -35,6 +35,39 @@ class NativeOBSEvidenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "integrity mismatch"):
                 read_previous(manifest, second, revision)
 
+    def test_incomplete_prior_manifest_is_not_reboot_proof(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            first = {"bootId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                     "machineIdSha256": "a" * 64}
+            second = {**first, "bootId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+            image = root / "before.png"
+            image.write_bytes(b"fixture")
+            manifest = root / "before.json"
+            revision = "b" * 40
+            write_evidence(manifest, image, first, revision, "install", "31.0")
+            original = json.loads(manifest.read_text())
+            for field, value in (
+                ("guest", {"machineIdSha256": "a" * 64}),
+                ("guest", {**first, "bootId": "invalid"}),
+                ("guest", {**first, "bootId": first["bootId"].upper()}),
+                ("nonuniformCapture", False),
+                ("visualReviewRequired", False),
+                ("screenshot", "../before.png"),
+                ("screenshotSha256", None),
+            ):
+                with self.subTest(field=field, value=value):
+                    manifest.write_text(json.dumps({**original, field: value}))
+                    with self.assertRaises(ValueError):
+                        read_previous(manifest, first if field == "guest" else second, revision)
+            manifest.write_text(json.dumps(original))
+            image.unlink()
+            target = root / "other.png"
+            target.write_bytes(b"fixture")
+            image.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "local regular file"):
+                read_previous(manifest, second, revision)
+
     def test_reject_extra_guest_fields(self):
         with tempfile.TemporaryDirectory() as temp:
             state = Path(temp) / "guest.json"
