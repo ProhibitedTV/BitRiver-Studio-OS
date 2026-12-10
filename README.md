@@ -20,22 +20,6 @@ BitRiver Studio OS exists to package the useful parts of that stack into somethi
 
 Brand assets and usage guidelines: [BitRiver visual identity](docs/BRAND_IDENTITY.md). The same mark appears in the bundled local control UI, operator sign-in, browser tab and OS image assets.
 
-## Real OS screenshots
-
-These are **actual screenshots of BitRiver's control UI served by a booted Fedora bootc appliance in a disposable QEMU/OVMF UEFI virtual machine**. The browser connects to the running guest's loopback-only API through an SSH tunnel. They are **not design renderings or mock-mode captures**. The screenshot capture is automated and [documented with provenance](docs/screenshots/real/PROVENANCE.md).
-
-[![BitRiver Studio OS — authenticated live appliance dashboard](docs/screenshots/real/appliance-dashboard.png)](docs/screenshots/real/appliance-dashboard.png)
-
-<table>
-<tr>
-<td width="50%"><a href="docs/screenshots/real/operator-login.png"><img alt="Live BitRiver operator sign-in on the booted appliance" src="docs/screenshots/real/operator-login.png"></a></td>
-<td width="50%"><a href="docs/screenshots/real/appliance-sources.png"><img alt="Actual running appliance UI with sources and ingest slots" src="docs/screenshots/real/appliance-sources.png"></a></td>
-</tr>
-<tr><td><strong>Local operator sign-in</strong> — pre-release authenticated access</td><td><strong>Sources &amp; ingest</strong> — real guest API in a disposable VM</td></tr>
-</table>
-
-*Validation scope:* the images prove the **web control UI is served by a running virtualized BitRiver OS**, not that OBS/Wayland, capture cards, GPU acceleration, gaming features, or a user-installable ISO have passed graphical/hardware testing. The separate [VirtualBox preview](docs/VIRTUALBOX_PREVIEW.md) still needs hands-on GUI validation.
-
 ## Ready-to-use offline OBS scenes
 
 New OS images contain four reviewed [OBS Scene Assets](docs/CREATOR_ASSETS.md)
@@ -59,6 +43,22 @@ not an automatically configured OBS scene collection.
 Independent creators deserve something between a fragile gaming PC and enterprise broadcast gear. BitRiver is aimed at the point where the workflow is serious enough to need predictable operations, but still small enough that the operator wants one box, one browser UI, and one system they can understand.
 
 The goal is not to become a bloated media suite. The goal is to become the open broadcast appliance for independent creators.
+
+## Real OS screenshots
+
+These are **actual screenshots of BitRiver's control UI served by a booted Fedora bootc appliance in a disposable QEMU/OVMF UEFI virtual machine**. The browser connects to the running guest's loopback-only API through an SSH tunnel. They are **not design renderings or mock-mode captures**. The screenshot capture is automated and [documented with provenance](docs/screenshots/real/PROVENANCE.md).
+
+[![BitRiver Studio OS — authenticated live appliance dashboard](docs/screenshots/real/appliance-dashboard.png)](docs/screenshots/real/appliance-dashboard.png)
+
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/real/operator-login.png"><img alt="Live BitRiver operator sign-in on the booted appliance" src="docs/screenshots/real/operator-login.png"></a></td>
+<td width="50%"><a href="docs/screenshots/real/appliance-sources.png"><img alt="Actual running appliance UI with sources and ingest slots" src="docs/screenshots/real/appliance-sources.png"></a></td>
+</tr>
+<tr><td><strong>Local operator sign-in</strong> — pre-release authenticated access</td><td><strong>Sources &amp; ingest</strong> — real guest API in a disposable VM</td></tr>
+</table>
+
+*Validation scope:* the images prove the **web control UI is served by a running virtualized BitRiver OS**, not that OBS/Wayland, capture cards, GPU acceleration, gaming features, or a user-installable ISO have passed graphical/hardware testing. The separate [VirtualBox preview](docs/VIRTUALBOX_PREVIEW.md) still needs hands-on GUI validation.
 
 ## How It Works
 
