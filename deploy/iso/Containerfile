@@ -53,6 +53,7 @@ COPY deploy/iso/serial-boot-diagnostics.conf /etc/systemd/journald.conf.d/90-bit
 # Read-only, live-ISO-only serial probe for web browser/compositor diagnosis.
 # Does not modify partitions or require a network connection.
 COPY deploy/iso/iso-browser-probe.sh /usr/libexec/bitriver/iso-browser-probe.sh
+COPY deploy/iso/probe-browser-session.py /usr/libexec/bitriver/probe-browser-session.py
 COPY deploy/iso/iso-browser-probe.service /usr/lib/systemd/system/bitriver-iso-browser-probe.service
 RUN chmod 0755 /usr/libexec/bitriver/iso-browser-probe.sh \
     && mkdir -p /etc/systemd/system/anaconda.target.wants \
