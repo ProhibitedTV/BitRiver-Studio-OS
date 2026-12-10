@@ -13,12 +13,25 @@ uses generated video and a synthetic key on loopback only. It checks
 credential file refusals, sender argv, log redaction and actual received
 video. It does not use any real platform or user credential.
 
-Before integration: prove the test passes; reproduce using the pinned
-Fedora runtime packages; test live RTSP ingest, audio and video, RTMPS
+The initial Ubuntu video-only proof passed on source revision
+`f63aadda4cef91e989c1926099fb058561cb5e13` in
+[workflow 48640715202](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/48640715202),
+including actual decoded received video and the sender argv/log check.
+The extended proof now requires both decoded audio and video, rejects FIFO
+credential paths, and adds a second job building from the appliance's
+locked Fedora 44 base. That job runs as an unprivileged user with Docker
+network isolation (loopback only), without adding a compiler or worker
+to the actual OS image. The worker also refuses to start if it cannot
+disable core dumps and ordinary same-UID process memory inspection.
+These extensions are pending their own CI validation.
+
+Before integration: reproduce the result using the Fedora runtime packages;
+test live RTSP ingest, production codec combinations, RTMPS
 certificate verification, interruption/timeouts, independent destination
 workers, bounded retries and trustworthy per-output health. Restrict
-credential paths to the managed secret directory and address core dumps,
-process memory and same-UID access. The prototype does not solve all
+credential paths to the managed secret directory and verify the new
+process hardening, credential-file access and remaining privileged memory
+inspection limitations. The prototype does not solve all
 local credential exposure or guarantee remote delivery.
 
 The current installed tee worker remains subject to its documented
