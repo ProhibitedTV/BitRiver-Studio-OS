@@ -36,3 +36,16 @@ local credential exposure or guarantee remote delivery.
 
 The current installed tee worker remains subject to its documented
 process-argument exposure; do not claim this experiment fixes production.
+
+## Staged appliance packaging
+
+The stacked packaging branch builds this binary using a separate Fedora
+stage based on the same reviewed digest as the appliance, copies only the
+executable into the final image, checks runtime library resolution and the
+no-argument usage exit status, and runs the existing synthetic loopback
+A/V test inside the assembled image with networking disabled and an
+unprivileged UID. No compiler, test dependencies or activation unit are
+copied from the builder. The existing restream hook remains unchanged;
+the binary is inert until a later independently reviewed integration.
+The earlier Fedora experiment passed; the assembled-image proof is new
+and must pass before this packaging branch is integrated.
