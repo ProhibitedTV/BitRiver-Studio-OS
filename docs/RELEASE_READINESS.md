@@ -165,3 +165,11 @@ restored installable artifacts.
 ### Headless authentication test does not require OBS readiness
 
 [UEFI run 44561244894](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/44561244894) confirmed anonymous access was rejected (401), and initial login/session lookup both succeeded (200). The test then failed because it expected the authenticated `/api/v1/stream` endpoint to return 200 even though OBS was offline; the service correctly returned **503**. The test now uses the local `/api/v1/settings/active` endpoint as its authenticated-read success oracle. It separately checks unauthorized stream control and leaves the stream offline. New CI must still validate CSRF, rotation, session revocation and reboot. This is **not** proof of a working physical installer or broadcast source.
+
+### Fedora 44 digest refresh (2026-12-10)
+
+The former pinned digest `21be546e96dd831f5c92ecd0c84ea54205b2659a1724d1efa0b24ba465bc1556` returned `manifest unknown` in [appliance-image run 48626874094](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/48626874094). The read-only [fedora-base-probe run 48626874074](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/48626874074) computed the replacement registry manifest digest, pulled it for linux/amd64 and verified `VERSION_ID=44` inside the image:
+
+`quay.io/fedora/fedora-bootc@sha256:8a4665f313f152f6c54089c5b192c23f37058fe67815a386ebedfbc13e167d97`
+
+All build, lock and provenance assertions are refreshed together. This proves base image availability and Fedora version only; full appliance build, UEFI smoke and VirtualBox preview must pass again. No mutable-tag fallback or release publication is authorized by this refresh.
