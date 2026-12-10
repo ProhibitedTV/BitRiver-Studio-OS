@@ -1,11 +1,13 @@
-/* Experimental single-output libavformat publisher. Not installed or used
- * by Studio OS. No credential values are accepted on argv or logged.
+/* Experimental single-output libavformat publisher; not activated by Studio OS.
+ * No credential values are accepted on argv or logged.
  * SPDX-License-Identifier: MIT
  */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <signal.h>
+#include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/resource.h>
@@ -13,6 +15,28 @@
 #include <unistd.h>
 #include <libavformat/avformat.h>
 #include <libavutil/avutil.h>
+#include <libavutil/time.h>
+
+/* Deadline is per blocking media operation, not a maximum show length.
+ * Network implementations must honor libavformat's interrupt callback. */
+#define IO_TIMEOUT_US INT64_C(10000000)
+#define CLOSE_TIMEOUT_US INT64_C(2000000)
+static volatile sig_atomic_t stop_requested;
+struct io_state { int64_t deadline; };
+
+static void request_stop(int signo) {
+    (void)signo;
+    stop_requested = 1;
+}
+
+static void arm(struct io_state *state, int64_t interval) {
+    state->deadline = av_gettime_relative() + interval;
+}
+
+static int interrupt_io(void *opaque) {
+    const struct io_state *state = opaque;
+    return stop_requested || av_gettime_relative() >= state->deadline;
+}
 
 static int read_key(const char *path, char key[51]) {
     struct stat st;
@@ -59,6 +83,8 @@ int main(int argc, char **argv) {
     AVFormatContext *in = NULL, *out = NULL;
     AVPacket *pkt = NULL;
     AVDictionary *options = NULL;
+    struct io_state io = {0};
+    AVIOInterruptCB interrupt = {interrupt_io, &io};
     int result = 1;
     const char *stage = "credential validation";
     /* Suppress library diagnostics: URLs and protocol errors may contain
@@ -70,15 +96,26 @@ int main(int argc, char **argv) {
     const struct rlimit core_limit = {0, 0};
     if (setrlimit(RLIMIT_CORE, &core_limit) != 0 ||
         prctl(PR_SET_DUMPABLE, 0L, 0L, 0L, 0L) != 0) goto done;
+    struct sigaction action = {0};
+    action.sa_handler = request_stop;
+    if (sigemptyset(&action.sa_mask) != 0 ||
+        sigaction(SIGTERM, &action, NULL) != 0 ||
+        sigaction(SIGINT, &action, NULL) != 0) goto done;
     stage = "credential validation";
     if (read_key(argv[3], key) < 0) goto done;
 
     stage = "input";
-    if (avformat_open_input(&in, argv[1], NULL, NULL) < 0 ||
-        avformat_find_stream_info(in, NULL) < 0) goto done;
+    in = avformat_alloc_context();
+    if (!in) goto done;
+    in->interrupt_callback = interrupt;
+    arm(&io, IO_TIMEOUT_US);
+    if (avformat_open_input(&in, argv[1], NULL, NULL) < 0) goto done;
+    arm(&io, IO_TIMEOUT_US);
+    if (avformat_find_stream_info(in, NULL) < 0) goto done;
     stage = "output setup";
     if (avformat_alloc_output_context2(&out, NULL, "flv", target) < 0 || !out)
         goto done;
+    out->interrupt_callback = interrupt;
     /* Preserve stream indices in this narrow A/V-only proof. Reject other
      * types instead of accidentally remuxing metadata or unsupported streams. */
     for (unsigned i = 0; i < in->nb_streams; i++) {
@@ -96,35 +133,45 @@ int main(int argc, char **argv) {
     stage = "remote open";
     if (av_dict_set(&options, "rtmp_playpath", key, 0) < 0) goto done;
     wipe(key, sizeof key);
-    if (avio_open2(&out->pb, target, AVIO_FLAG_WRITE, NULL, &options) < 0)
+    arm(&io, IO_TIMEOUT_US);
+    if (avio_open2(&out->pb, target, AVIO_FLAG_WRITE, &interrupt, &options) < 0)
         goto done;
     /* An ignored protocol option is a failure, not a credential-less publish. */
     if (av_dict_get(options, "rtmp_playpath", NULL, 0)) goto done;
     av_dict_free(&options);
     stage = "header";
+    arm(&io, IO_TIMEOUT_US);
     if (avformat_write_header(out, NULL) < 0) goto done;
     stage = "remux";
     pkt = av_packet_alloc();
     if (!pkt) goto done;
     int read_result;
-    while ((read_result = av_read_frame(in, pkt)) >= 0) {
+    for (;;) {
+        arm(&io, IO_TIMEOUT_US);
+        if (stop_requested) goto done;
+        read_result = av_read_frame(in, pkt);
+        if (read_result < 0) break;
         int i = pkt->stream_index;
         av_packet_rescale_ts(pkt, in->streams[i]->time_base,
                              out->streams[i]->time_base);
         pkt->pos = -1;
+        arm(&io, IO_TIMEOUT_US);
         if (av_interleaved_write_frame(out, pkt) < 0) goto done;
         av_packet_unref(pkt);
     }
-    if (read_result != AVERROR_EOF || av_write_trailer(out) < 0) goto done;
+    arm(&io, IO_TIMEOUT_US);
+    if (stop_requested || read_result != AVERROR_EOF || av_write_trailer(out) < 0) goto done;
     result = 0;
 done:
     wipe(key, sizeof key);
     av_dict_free(&options);
     av_packet_free(&pkt);
     if (out) {
-        if (out->pb) avio_closep(&out->pb);
+        arm(&io, CLOSE_TIMEOUT_US);
+        if (out->pb && avio_closep(&out->pb) < 0) result = 1;
         avformat_free_context(out);
     }
+    arm(&io, CLOSE_TIMEOUT_US);
     avformat_close_input(&in);
     if (result) fprintf(stderr, "publisher failed: %s\n", stage);
     return result;
