@@ -92,4 +92,3 @@ echo 'Building offline operator recovery command...'
   go build -o "${tmp_dir}/bitriver-operator-key" ./cmd/bitriver-operator-key
 )
 echo 'Appliance scaffold and hardware report checks passed.'
-
