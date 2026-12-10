@@ -94,6 +94,16 @@ def classify(early: Path, middle: Path, later: Path, serial: Path, virtio: Path 
         r"BITRIVER_ISO_PROBE sample=\d+[^\n]*\bfirefox_profile_traversable=yes\b",
         log,
     ))
+    # Session-specific telemetry remains diagnostic, not a GUI success oracle.
+    def session_flag(field, value="yes"):
+        return bool(re.search(
+            r"BITRIVER_ISO_PROBE sample=\d+[^\n]*\b" + field + "=" + value + r"\b", log
+        ))
+    browser_session_seen = session_flag("session_seen")
+    xauth_present = session_flag("xauth_present")
+    xauth_readable = session_flag("xauth_readable")
+    wayland_present = session_flag("wayland_present")
+    wayland_socket_accessible = session_flag("wayland_socket_access")
     sandbox_refused = "Running as root without --no-sandbox is not supported" in log
     reboot_seen = bool(re.search(
         r"\bSystem is rebooting\b|program: Running\.\.\. systemctl --no-wall reboot"
@@ -108,7 +118,7 @@ def classify(early: Path, middle: Path, later: Path, serial: Path, virtio: Path 
     )
 
     return {
-        "schemaVersion": 9,
+        "schemaVersion": 10,
         "uefiVMLaunched": True,
         "earlyFramebufferCaptured": True,
         "middleFramebufferCaptured": True,
@@ -138,6 +148,11 @@ def classify(early: Path, middle: Path, later: Path, serial: Path, virtio: Path 
         "firefoxRunningSampleSeen": browser_running_sample_seen,
         "x11AccessProbeSeen": x11_access_probe_seen,
         "x11DisplayAccessible": x11_accessible,
+        "browserSessionEnvironmentSeen": browser_session_seen,
+        "xauthorityPresent": xauth_present,
+        "xauthorityReadable": xauth_readable,
+        "waylandDisplayPresent": wayland_present,
+        "waylandSocketAccessible": wayland_socket_accessible,
         "firefoxProfileAccessProbeSeen": browser_profile_probe_seen,
         "firefoxProfileTraversable": browser_profile_traversable,
         "browserSandboxRefusalSeen": sandbox_refused,
@@ -187,6 +202,9 @@ def main() -> int:
     print("Firefox alive in at least one probe sample:", evidence["firefoxRunningSampleSeen"])
     print("X11 permission probe captured:", evidence["x11AccessProbeSeen"])
     print("X11 display accessible as installer user:", evidence["x11DisplayAccessible"])
+    print("Observed Firefox session environment:", evidence["browserSessionEnvironmentSeen"])
+    print("Xauthority present/readable:", evidence["xauthorityPresent"], evidence["xauthorityReadable"])
+    print("Wayland display/socket accessible:", evidence["waylandDisplayPresent"], evidence["waylandSocketAccessible"])
     print("Firefox profile permission probe captured:", evidence["firefoxProfileAccessProbeSeen"])
     print("Firefox profile traversable as installer user:", evidence["firefoxProfileTraversable"])
     print("Anaconda WebUI launcher seen:", evidence["anacondaWebuiDesktopLaunched"])
