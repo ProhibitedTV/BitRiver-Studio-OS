@@ -402,8 +402,10 @@ func mergePathState(previous []adapters.MediaPath, current []adapters.MediaPath,
 func markDestinationState(destinations []adapters.MediaDestination, ingestReady bool) []adapters.MediaDestination {
 	updated := make([]adapters.MediaDestination, 0, len(destinations))
 	for _, destination := range destinations {
-		destination.Connected = destination.Enabled && ingestReady
-		destination.Detail = destinationDetail(destination.Enabled, destination.Connected)
+		// Local ingest readiness does not establish a remote RTMP/SRT
+		// connection. Until worker telemetry is available, never claim one.
+		destination.Connected = false
+		destination.Detail = destinationDetail(destination.Enabled, ingestReady)
 		updated = append(updated, destination)
 	}
 	return updated
