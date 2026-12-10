@@ -81,6 +81,26 @@ def main():
         assert subprocess.run(args, timeout=5, capture_output=True).returncode != 0
         credential.write_text(key + "\n")
 
+        # An unverified TLS route must fail before any connection, and must
+        # never downgrade silently to plain RTMP. Use only a loopback socket.
+        with socket.socket() as tls_listener:
+            tls_listener.bind(("127.0.0.1", 0))
+            tls_listener.listen(1)
+            tls_listener.settimeout(0.5)
+            tls_target = f"rtmps://127.0.0.1:{tls_listener.getsockname()[1]}/live"
+            refused = subprocess.run([binary, str(source), tls_target, str(credential)],
+                                     timeout=5, capture_output=True)
+            assert refused.returncode == 2
+            assert b"RTMPS disabled pending verified TLS peer identity" in refused.stderr
+            assert key.encode() not in refused.stdout + refused.stderr
+            try:
+                connection, _ = tls_listener.accept()
+            except TimeoutError:
+                pass
+            else:
+                connection.close()
+                raise AssertionError("unverified TLS route attempted a connection")
+
         verify_stalled_peer(binary, source, credential, key, cancel=False)
         verify_stalled_peer(binary, source, credential, key, cancel=True)
 
