@@ -152,3 +152,7 @@ Test asset installation and rendering with a real Fedora bootc QEMU guest and
 OBS browser plugin. Validate packaged HTML behavior, persistent OBS scene
 collections, and visual results under VirtualBox/physical GPU drivers. Provide
 a reviewed uninstall/reinstall action without disturbing user-created scenes.
+
+## Concurrent control requests
+
+The OBS client now refuses a new stream or recording start while a scene installation or another output start holds its mutation guard. Missing, null or malformed output-activity responses fail closed before scene creation. Stop controls remain available. This guard is local to BitRiver's client: independent OBS desktop controls or other websocket clients are not serialized, so only install while the operator has exclusive control of an idle OBS session. Verify actual browser rendering and persistence before promoting the feature.
