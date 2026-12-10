@@ -263,12 +263,12 @@ func hasEnabledDestinations(destinations []model.ConfigMediaDestination) bool {
 	return false
 }
 
-func destinationDetail(enabled bool, connected bool) string {
+func destinationDetail(enabled bool, ingestReady bool) string {
 	if !enabled {
 		return "Destination is disabled"
 	}
-	if connected {
-		return "Media router is fanning out program output"
+	if ingestReady {
+		return "Local program ingest is ready; remote publish is unverified"
 	}
 	return "Waiting for local program ingest"
 }
