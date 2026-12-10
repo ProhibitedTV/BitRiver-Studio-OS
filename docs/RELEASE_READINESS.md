@@ -165,6 +165,8 @@ disk installation, update origin/rollback, or physical hardware readiness.
 
 ## Installer ISO: proof-of-concept workstream
 
+A full UEFI smoke on merged security PR #26 subsequently passed. Its on-disk ISO installation, user-visible claim flow and signed rollback remain separate open acceptance gates.
+
 - [ ] Generate an experimental Fedora 44 offline `generic-iso` installer with
       independent Anaconda boot container and embedded BitRiver OCI payload.
       Initial CI intentionally uploads **only evidence**, not the ISO.
@@ -183,5 +185,3 @@ preview is **not** evidence that the ISO installation flow is safe.
 ### Headless authentication test does not require OBS readiness
 
 [UEFI run 44561244894](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/44561244894) confirmed anonymous access was rejected (401), and initial login/session lookup both succeeded (200). The test then failed because it expected the authenticated `/api/v1/stream` endpoint to return 200 even though OBS was offline; the service correctly returned **503**. The test now uses the local `/api/v1/settings/active` endpoint as its authenticated-read success oracle. It separately checks unauthorized stream control and leaves the stream offline. New CI must still validate CSRF, rotation, session revocation and reboot. This is **not** proof of a working physical installer or broadcast source.
-
-A full UEFI smoke on merged security PR #26 subsequently passed. Its on-disk ISO installation, user-visible claim flow and signed rollback remain separate open acceptance gates.
