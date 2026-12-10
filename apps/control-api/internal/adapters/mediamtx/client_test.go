@@ -230,8 +230,11 @@ func TestSnapshotNormalizesPathsSessionsAndDestinationState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("enabled snapshot: %v", err)
 	}
-	if len(enabledSnapshot.Destinations) != 1 || !enabledSnapshot.Destinations[0].Enabled || !enabledSnapshot.Destinations[0].Connected {
-		t.Fatalf("expected enabled destination to reflect local ingest readiness: %+v", enabledSnapshot.Destinations)
+	if len(enabledSnapshot.Destinations) != 1 || !enabledSnapshot.Destinations[0].Enabled || enabledSnapshot.Destinations[0].Connected {
+		t.Fatalf("local ingest must not imply a verified remote connection: %+v", enabledSnapshot.Destinations)
+	}
+	if enabledSnapshot.Destinations[0].Detail != "Local program ingest is ready; remote publish is unverified" {
+		t.Fatalf("unexpected destination readiness detail: %q", enabledSnapshot.Destinations[0].Detail)
 	}
 	if len(snapshot.Sessions) != 1 {
 		t.Fatalf("unexpected session count: %d", len(snapshot.Sessions))
