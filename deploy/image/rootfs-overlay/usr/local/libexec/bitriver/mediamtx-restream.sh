@@ -11,6 +11,19 @@ if [[ ! -f "$DESTINATIONS_PATH" ]]; then
   echo "media destinations sidecar missing" >&2; exit 1
 fi
 
+# Parse and validate the entire sidecar before assembling any output. A jq
+# failure inside process substitution is otherwise invisible to the parent
+# shell and can leave a partial list of destinations.
+if ! enabled_destinations="$(jq -c '
+  if type != "object" then error("invalid sidecar")
+  elif (.publishDestinations | type) != "array" then error("invalid destinations")
+  elif any(.publishDestinations[]; type != "object") then error("invalid destination")
+  elif any(.publishDestinations[]; (.enabled | type) != "boolean") then error("invalid enabled flag")
+  else .publishDestinations[] | select(.enabled == true)
+  end' "$DESTINATIONS_PATH" 2>/dev/null)"; then
+  echo "media destinations sidecar is invalid" >&2; exit 1
+fi
+
 OUTPUTS=()
 has_private_key=0
 while IFS= read -r destination; do
@@ -47,7 +60,7 @@ while IFS= read -r destination; do
     rtmp) OUTPUTS+=("[f=flv:onfail=ignore]$target");;
     srt) OUTPUTS+=("[f=mpegts:onfail=ignore]$target");;
   esac
-done < <(jq -c '.publishDestinations[] | select(.enabled == true)' "$DESTINATIONS_PATH")
+done <<< "$enabled_destinations"
 
 if [[ "${#OUTPUTS[@]}" -eq 0 ]]; then
   exec sleep infinity
