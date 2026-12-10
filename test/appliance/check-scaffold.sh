@@ -97,3 +97,27 @@ bash -n test/appliance/capture-qemu-ui.sh
 node --check test/appliance/capture-qemu-ui.mjs
 grep -Fq 'docs/screenshots/real/appliance-dashboard.png' README.md
 grep -Fq 'readme-live-captures.yml' docs/screenshots/README.md
+
+# Validate committed capture artifacts, not merely the capture tooling.
+# This is a structural integrity check, not proof of a fresh guest boot.
+python3 - <<'PY'
+import hashlib
+import re
+import struct
+from pathlib import Path
+
+root = Path("docs/screenshots/real")
+provenance = (root / "PROVENANCE.md").read_text(encoding="utf-8")
+assert re.search(r"(?m)^- Source revision: [0-9a-f]{40}$", provenance), "missing capture revision"
+assert re.search(r"(?m)^- Build run: https://github\.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/[0-9]+$", provenance), "missing capture run"
+digests = set()
+for name in ("operator-login.png", "appliance-dashboard.png", "appliance-sources.png"):
+    image = (root / name).read_bytes()
+    assert len(image) > 1024 and image[:8] == b"\x89PNG\r\n\x1a\n", f"invalid PNG: {name}"
+    assert image[12:16] == b"IHDR", f"invalid PNG header: {name}"
+    assert struct.unpack(">II", image[16:24]) == (1440, 900), f"unexpected capture viewport: {name}"
+    assert image[-12:] == b"\x00\x00\x00\x00IEND\xaeB`\x82", f"incomplete PNG: {name}"
+    digests.add(hashlib.sha256(image).digest())
+assert len(digests) == 3, "duplicate capture files"
+print("Committed live UI capture structure and provenance passed.")
+PY
