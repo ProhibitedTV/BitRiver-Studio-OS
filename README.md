@@ -36,6 +36,14 @@ These are **actual screenshots of BitRiver's control UI served by a booted Fedor
 
 *Validation scope:* the images prove the **web control UI is served by a running virtualized BitRiver OS**, not that OBS/Wayland, capture cards, GPU acceleration, gaming features, or a user-installable ISO have passed graphical/hardware testing. The separate [VirtualBox preview](docs/VIRTUALBOX_PREVIEW.md) still needs hands-on GUI validation.
 
+## Ready-to-use offline OBS scenes
+
+New OS images contain four reviewed [OBS Scene Assets](docs/CREATOR_ASSETS.md)
+starters—Starting Soon, Be Right Back, Just Chatting and Intermission—with
+previews in the local Asset Studio. No GitHub access is required on first boot;
+the full upstream scene catalog is optional. These provide OBS Browser Sources,
+not an automatically configured OBS scene collection.
+
 ## Key Capabilities
 
 - Boots like an appliance, not a workstation.
