@@ -26,3 +26,17 @@ jobs:
             -o "$RUNNER_TEMP/private-publisher" $(pkg-config --cflags --libs libavformat libavcodec libavutil)
       - name: Verify local-only remux and credential handling
         run: python3 experiments/private-publisher/test-loopback.py "$RUNNER_TEMP/private-publisher"
+
+  fedora-loopback-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build experimental Fedora worker from current appliance base
+        run: |
+          set -euo pipefail
+          base="$(jq -er '.builderImages.fedoraBootc | select(test("^quay[.]io/fedora/fedora-bootc@sha256:[a-f0-9]{64}$"))' deploy/image/releases.lock.json)"
+          docker build --build-arg "FEDORA_BOOTC_IMAGE=$base" -f experiments/private-publisher/Containerfile -t private-publisher:ci .
+      - name: Verify A/V remux in network-isolated Fedora container
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges private-publisher:ci
