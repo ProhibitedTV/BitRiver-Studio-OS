@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Disposable loopback-only proof of the experimental publisher."""
 import os
+import json
 from pathlib import Path
 import socket
 import subprocess
@@ -26,7 +27,9 @@ def main():
         source = root / "source.flv"
         received = root / "received.flv"
         run("ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
-            "testsrc2=size=160x90:rate=10", "-t", "2", "-c:v", "flv", str(source))
+            "testsrc2=size=160x90:rate=10", "-f", "lavfi", "-i",
+            "sine=frequency=440:sample_rate=48000", "-t", "2",
+            "-c:v", "flv", "-c:a", "aac", str(source))
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
@@ -36,7 +39,9 @@ def main():
         # before opening input or network. No real publisher is used.
         link = root / "link"
         link.symlink_to(credential)
-        for path in (link,):
+        fifo = root / "fifo"
+        os.mkfifo(fifo, 0o600)
+        for path in (link, fifo):
             assert subprocess.run([*args[:-1], str(path)], timeout=5,
                                   capture_output=True).returncode != 0
         credential.chmod(0o644)
@@ -66,8 +71,13 @@ def main():
             # and decoded video instead of interpreting its exit status alone.
             receiver.wait(timeout=15)
             assert received.stat().st_size > 1024
+            metadata = subprocess.check_output(
+                ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(received)],
+                timeout=10)
+            kinds = sorted(stream["codec_type"] for stream in json.loads(metadata)["streams"])
+            assert kinds == ["audio", "video"], "receiver did not retain both A/V streams"
             run("ffmpeg", "-nostdin", "-v", "error", "-i", str(received),
-                "-map", "0:v:0", "-f", "null", "-")
+                "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-")
         finally:
             for process in (sender, receiver):
                 if process is not None and process.poll() is None:
