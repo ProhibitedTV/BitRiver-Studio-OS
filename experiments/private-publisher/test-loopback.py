@@ -15,6 +15,36 @@ def run(*args):
                    stderr=subprocess.DEVNULL)
 
 
+
+def verify_stalled_peer(binary, source, credential, key, cancel):
+    # TCP accepts the connection but never completes its RTMP handshake.
+    # Keep the socket open to distinguish our deadline from peer disconnect.
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(8)
+        target = f"rtmp://127.0.0.1:{listener.getsockname()[1]}/live"
+        start = time.monotonic()
+        sender = subprocess.Popen([binary, str(source), target, str(credential)],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            connection, _ = listener.accept()
+            with connection:
+                if cancel:
+                    sender.terminate()
+                stdout, stderr = sender.communicate(timeout=5 if cancel else 16)
+                elapsed = time.monotonic() - start
+                assert sender.returncode == 1, "stalled handshake must fail safely"
+                assert b"publisher failed: remote open" in stderr
+                assert key.encode() not in stdout + stderr
+                if not cancel:
+                    assert 8 <= elapsed <= 18, f"unexpected deadline: {elapsed:.1f}s"
+        finally:
+            if sender.poll() is None:
+                sender.kill()
+                sender.wait()
+
+
 def main():
     binary = str(Path(sys.argv[1]).resolve())
     # Synthetic test credential, not an actual account or secret.
@@ -51,6 +81,9 @@ def main():
         assert subprocess.run(args, timeout=5, capture_output=True).returncode != 0
         credential.write_text(key + "\n")
 
+        verify_stalled_peer(binary, source, credential, key, cancel=False)
+        verify_stalled_peer(binary, source, credential, key, cancel=True)
+
         receiver = subprocess.Popen(
             ["ffmpeg", "-nostdin", "-v", "error", "-listen", "1",
              "-i", target + "/" + key, "-c", "copy", str(received)],
@@ -84,6 +117,7 @@ def main():
                     process.kill()
                     process.wait()
     print("Loopback RTMP remux and sender argv credential isolation passed.")
+    print("Stalled peer deadline and SIGTERM interruption passed.")
 
 
 if __name__ == "__main__":
