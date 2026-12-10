@@ -148,6 +148,9 @@ def main():
                 raise RuntimeError("installation unexpectedly switched program")
         elif not exists:
             raise RuntimeError("installed scene missing after guest restart")
+        items = obs.request("GetSceneItemList", sceneName=SCENE)["sceneItems"]
+        if len(items) != 1 or items[0].get("sourceName") != SOURCE or items[0].get("sceneItemEnabled") is not True:
+            raise RuntimeError("test scene does not contain exactly the enabled browser source")
         settings = obs.request("GetInputSettings", inputName=SOURCE)
         if settings.get("inputKind") != "browser_source":
             raise RuntimeError("installed input is not a native Browser Source")
