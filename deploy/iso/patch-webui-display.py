@@ -15,31 +15,39 @@ CLEANUP = '    kill $BLOCK_ON_PID'
 # Use literal shell text in the version-specific replacement.
 LOCAL_LAUNCH = r'''    # BitRiver live installer: only the dedicated browser account on a local
     # XWayland display. Never use xhost +, a wildcard, or a network display.
+    bitriver_display_stage() {
+        logger -t bitriver-iso-display -- "BITRIVER_ISO_DISPLAY $1" || true
+        echo "BITRIVER_ISO_DISPLAY $1" >&2
+    }
     if [[ "$INSTALLER_USER" != bitriver-installer || "$DEFAULT_BROWSER_CMD" != firefox ||
           ! "${DISPLAY:-}" =~ ^:[0-9]+(\.[0-9]+)?$ ]]; then
-        echo "BITRIVER_ISO_DISPLAY invalid installer session" >&2
+        bitriver_display_stage "invalid installer session"
         exit 1
     fi
     BITRIVER_X11_GRANTED=0
     bitriver_revoke_x11() {
         if [[ "$BITRIVER_X11_GRANTED" == 1 ]]; then
-            timeout 5 xhost -SI:localuser:bitriver-installer >/dev/null 2>&1 || true
+            if timeout 5 xhost -SI:localuser:bitriver-installer >/dev/null 2>&1; then
+                bitriver_display_stage "scoped grant revoked"
+            else
+                bitriver_display_stage "scoped grant revocation failed"
+            fi
             BITRIVER_X11_GRANTED=0
         fi
     }
     trap 'bitriver_revoke_x11; rm -rf -- "$BROWSER_HOME"' EXIT
     if ! timeout 5 runuser -u bitriver-installer -- env -u XAUTHORITY DISPLAY="$DISPLAY" xdpyinfo >/dev/null 2>&1; then
         if ! timeout 5 xhost +SI:localuser:bitriver-installer >/dev/null 2>&1; then
-            echo "BITRIVER_ISO_DISPLAY scoped grant failed" >&2
+            bitriver_display_stage "scoped grant failed"
             exit 1
         fi
         BITRIVER_X11_GRANTED=1
     fi
     if ! timeout 5 runuser -u bitriver-installer -- env -u XAUTHORITY DISPLAY="$DISPLAY" xdpyinfo >/dev/null 2>&1; then
-        echo "BITRIVER_ISO_DISPLAY dedicated account cannot connect" >&2
+        bitriver_display_stage "dedicated account cannot connect"
         exit 1
     fi
-    echo "BITRIVER_ISO_DISPLAY dedicated account verified" >&2
+    bitriver_display_stage "dedicated account verified"
     HOME="$BROWSER_HOME" XDG_CURRENT_DESKTOP=GNOME \
     pkexec --user "$INSTALLER_USER" env "${user_environment[@]}" DISPLAY="$DISPLAY" MOZ_ENABLE_WAYLAND=0 "${BROWSER[@]}" http://"$WEBUI_ADDRESS""$URL_PATH" &'''
 
