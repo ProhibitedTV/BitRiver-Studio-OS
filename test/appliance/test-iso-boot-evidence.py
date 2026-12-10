@@ -232,6 +232,22 @@ class BootEvidenceTests(unittest.TestCase):
         self.assertFalse(result["anacondaUserInterfaceVerified"])
         self.assertFalse(result["releaseReady"])
 
+    def test_actual_session_flags_do_not_certify_gui(self):
+        result = self.classify(
+            "BITRIVER_ISO_PROBE sample=10 firefox_unprivileged=yes "
+            "session_seen=yes x11_connectable=no x11_windows=unavailable "
+            "xauth_present=yes xauth_readable=no wayland_present=yes "
+            "wayland_socket_access=yes\n"
+        )
+        self.assertTrue(result["browserSessionEnvironmentSeen"])
+        self.assertTrue(result["xauthorityPresent"])
+        self.assertFalse(result["xauthorityReadable"])
+        self.assertTrue(result["waylandDisplayPresent"])
+        self.assertTrue(result["waylandSocketAccessible"])
+        self.assertFalse(result["x11DisplayAccessible"])
+        self.assertFalse(result["anacondaUserInterfaceVerified"])
+        self.assertFalse(result["releaseReady"])
+
     def test_firefox_root_process_is_not_accepted(self):
         self.later.write_bytes(b"P6\n2 1\n255\n" + bytes([0, 0, 0, 255, 255, 255]))
         result = self.classify(
