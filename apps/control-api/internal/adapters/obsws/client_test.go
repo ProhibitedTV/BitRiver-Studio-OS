@@ -219,6 +219,9 @@ type fakeOBSServer struct {
 	lastBrowserURL      string
 	failCreateInput     bool
 	browserPluginMissing bool
+	invalidOutputRequest string
+	invalidOutputValue   any
+	omitOutputActive     bool
 	streamActive        bool
 	recordActive        bool
 	recordPath          string
@@ -578,6 +581,12 @@ func (server *fakeOBSServer) handleRequest(requestType string, requestData map[s
 		input.GainDB = floatValue(requestData["inputVolumeDb"])
 		return map[string]any{}, nil
 	case "GetStreamStatus":
+		if server.invalidOutputRequest == "GetStreamStatus" {
+			if server.omitOutputActive {
+				return map[string]any{}, nil
+			}
+			return map[string]any{"outputActive": server.invalidOutputValue}, nil
+		}
 		return map[string]any{
 			"outputActive":        server.streamActive,
 			"outputReconnecting":  false,
@@ -594,6 +603,12 @@ func (server *fakeOBSServer) handleRequest(requestType string, requestData map[s
 		server.streamActive = false
 		return map[string]any{}, nil
 	case "GetRecordStatus":
+		if server.invalidOutputRequest == "GetRecordStatus" {
+			if server.omitOutputActive {
+				return map[string]any{}, nil
+			}
+			return map[string]any{"outputActive": server.invalidOutputValue}, nil
+		}
 		return map[string]any{
 			"outputActive":   server.recordActive,
 			"outputPaused":   server.recordPaused,
@@ -696,5 +711,49 @@ func floatValue(value any) float64 {
 		return float64(typed)
 	default:
 		return 0
+	}
+}
+
+func TestInstallBrowserSceneRejectsUnknownOutputActivity(t *testing.T) {
+	t.Parallel()
+	for _, command := range []string{"GetStreamStatus", "GetRecordStatus"} {
+		for _, tc := range []struct {
+			name string
+			omit bool
+			value any
+		}{
+			{name: "missing", omit: true},
+			{name: "null"},
+			{name: "wrong type", value: "false"},
+		} {
+			t.Run(command+"/"+tc.name, func(t *testing.T) {
+				server := newFakeOBSServer(t)
+				defer server.Close()
+				server.mu.Lock()
+				server.invalidOutputRequest = command
+				server.invalidOutputValue = tc.value
+				server.omitOutputActive = tc.omit
+				initialInputs := len(server.inputs)
+				server.mu.Unlock()
+
+				client := New(server.URL(), server.password,
+					WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))),
+					WithTimeouts(500*time.Millisecond, 500*time.Millisecond))
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				err := client.InstallBrowserScene(ctx, "BitRiver - Test",
+					"BitRiver overlay - test", "file:///tmp/test.html", 1920, 1080)
+				if err == nil || !strings.Contains(err.Error(), command) {
+					t.Fatalf("expected output safety rejection for %s, got %v", command, err)
+				}
+
+				server.mu.Lock()
+				defer server.mu.Unlock()
+				if len(server.scenes) != 3 || len(server.inputs) != initialInputs ||
+					server.currentProgramScene != "Starting Soon" {
+					t.Fatal("unknown output activity permitted OBS scene or input mutation")
+				}
+			})
+		}
 	}
 }
