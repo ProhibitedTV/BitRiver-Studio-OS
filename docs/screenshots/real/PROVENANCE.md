@@ -6,8 +6,8 @@ QEMU q35 with OVMF UEFI. A loopback-only SSH tunnel reached
 the guest's real local API and a headless Chrome browser captured its
 operator login, authenticated dashboard and source list.
 
-- Source revision: 014b7be6398005cf0baeaa4bca4ffd16b2fa9aa8
-- Build run: https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/44237870079
+- Source revision: 40aa2d91834fc2892da8e25b261a9a938fb035cc
+- Build run: https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/48636927455
 - Test-only guest: no physical capture card, real streaming or graphical
   Wayland/OBS session was certified
 - No operator keys, test SSH keys or CI QCOW2 images are committed
