@@ -49,3 +49,19 @@ copied from the builder. The existing restream hook remains unchanged;
 the binary is inert until a later independently reviewed integration.
 The earlier Fedora experiment passed; the assembled-image proof is new
 and must pass before this packaging branch is integrated.
+
+## Bounded I/O candidate
+
+This stacked candidate adds a ten-second monotonic deadline to each
+libavformat open, probe, read, write and trailer operation, and requests
+interruptible shutdown on SIGTERM/SIGINT. Cleanup requests a shorter
+deadline. This is not a maximum broadcast duration. The new loopback test
+holds an RTMP TCP connection open without completing the handshake and
+requires both deadline failure and prompt cancellation without logging
+the synthetic key. The existing successful A/V path remains covered.
+
+These changes depend on the underlying protocol honoring the libavformat
+interrupt callback; DNS resolution, unsupported transports and cleanup
+may still require an independent supervisor-enforced termination limit.
+RTMPS certificate and hostname validation are not yet proven, and no
+production activation is included. The new tests must pass before merging.
