@@ -37,6 +37,13 @@ RUN set -eux; \
     browser_user="$(grep '/usr/bin/bash' /etc/passwd | grep -v '^root' | cut -d: -f1 | head -n 1)"; \
     test "$browser_user" = bitriver-installer
 
+# Work around the reviewed WebUI 68 launcher using a root-owned runtime
+# directory for a non-root Firefox profile. Never relax root or display ACLs.
+COPY deploy/iso/patch-webui-profile.py /tmp/patch-webui-profile.py
+RUN python3 /tmp/patch-webui-profile.py /usr/libexec/anaconda/webui-desktop \
+    && bash -n /usr/libexec/anaconda/webui-desktop \
+    && rm /tmp/patch-webui-profile.py
+
 # New image-builder generic-iso requires UEFI boot media in the bootc image.
 RUN mkdir -p /boot/efi && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
 COPY deploy/iso/iso.yaml /usr/lib/image-builder/bootc/iso.yaml
