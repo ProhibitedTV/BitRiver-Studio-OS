@@ -22,6 +22,9 @@ grep -Fq -- '-adapter-mode appliance' deploy/systemd/bitriver-control-api.servic
 grep -Fq 'controlKeySha256' deploy/image/rootfs-overlay/usr/local/libexec/bitriver/firstboot.sh
 grep -Fq 'http://127.0.0.1:8080/' deploy/image/rootfs-overlay/etc/sway/config.d/bitriver-kiosk.conf
 
+echo 'Checking offline OBS starter scene pack...'
+python3 test/creator-assets/check-starter-pack.py
+
 echo 'Checking visual identity assets across README, UI and OS image...'
 bash test/branding/check-branding.sh
 
@@ -39,6 +42,11 @@ grep -Fq 'preview ALL=(root) NOPASSWD: /usr/bin/cat /var/lib/bitriver/bootstrap/
 grep -Fq 'if: ${{ github.event_name !=' .github/workflows/virtualbox-preview.yml
 bash -n test/appliance/validate-oci-sbom.sh
 bash -n test/appliance/smoke-uefi-qcow2.sh
+# Do not silently regress the running UEFI VM authentication acceptance gate.
+grep -Fq 'Anonymous stream mutation accepted' test/appliance/smoke-uefi-qcow2.sh
+grep -Fq 'Old operator session survived rotation' test/appliance/smoke-uefi-qcow2.sh
+grep -Fq 'Old operator key survived rotation' test/appliance/smoke-uefi-qcow2.sh
+grep -Fq 'X-BitRiver-CSRF:' test/appliance/smoke-uefi-qcow2.sh
 while IFS= read -r -d '' script; do
   bash -n "${script}"
 done < <(find deploy/image/rootfs-overlay/usr/local/libexec/bitriver -name '*.sh' -print0)
@@ -80,6 +88,7 @@ echo 'Building offline operator recovery command...'
   go build -o "${tmp_dir}/bitriver-operator-key" ./cmd/bitriver-operator-key
 )
 echo 'Appliance scaffold and hardware report checks passed.'
+
 echo 'Validating live appliance screenshot pipeline...'
 test -s docs/assets/bitriver-studio-logo.svg
 test -s test/appliance/capture-qemu-ui.mjs
