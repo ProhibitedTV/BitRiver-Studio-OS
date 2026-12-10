@@ -132,6 +132,9 @@ After downloading the JSON profile from a Live channel you own:
    memory and starts FFmpeg fan-out. Confirm actual SRS ingest, video,
    audio, chat and viewer playback on the chosen Live instance. A
    successful local health endpoint is **not** remote publish proof.
+   The real MediaMTX adapter now leaves `connected` false until remote
+   delivery telemetry exists, and reports local ingest readiness separately
+   in the destination detail. Mock-mode status is not remote evidence.
 
 **Current limitations:** Config editing still uses the lower-level draft
 API, not a polished sign-in wizard. Key files are kept out of config/API
