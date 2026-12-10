@@ -70,9 +70,19 @@ test -s deploy/iso/iso-browser-probe.sh
 test -s deploy/iso/iso-browser-probe.service
 bash -n deploy/iso/iso-browser-probe.sh
 grep -Fq 'BITRIVER_ISO_PROBE sample=' deploy/iso/iso-browser-probe.sh
-grep -Fq 'x11_connectable=%s' deploy/iso/iso-browser-probe.sh
+grep -Fq 'session_seen=' deploy/iso/iso-browser-probe.sh
 grep -Fq 'firefox_profile_traversable=%s' deploy/iso/iso-browser-probe.sh
-grep -Fq 'runuser -u bitriver-installer -- env DISPLAY=:1 xdpyinfo' deploy/iso/iso-browser-probe.sh
+grep -Fq 'probe-browser-session.py' deploy/iso/iso-browser-probe.sh
+grep -Fq 'COPY deploy/iso/probe-browser-session.py' deploy/iso/Containerfile
+python3 - <<'PY'
+import runpy
+probe = runpy.run_path("deploy/iso/probe-browser-session.py")
+env = probe["display_environment"](b"DISPLAY=:2\0XAUTHORITY=/tmp/example\0SECRET=not-for-export\0LD_PRELOAD=bad\0WAYLAND_DISPLAY=wayland-0\0")
+assert env == {"DISPLAY": ":2", "XAUTHORITY": "/tmp/example", "WAYLAND_DISPLAY": "wayland-0"}
+assert probe["LOCAL_DISPLAY"].fullmatch(":2.0")
+assert not probe["LOCAL_DISPLAY"].fullmatch("remote.example:0")
+assert not probe["LOCAL_DISPLAY"].fullmatch(":2\n")
+PY
 grep -Fq 'rpm -q anaconda-webui firefox xdpyinfo xwininfo' deploy/iso/Containerfile
 grep -Fxq 'After=basic.target' deploy/iso/iso-browser-probe.service
 ! grep -Fxq 'After=anaconda.service' deploy/iso/iso-browser-probe.service
