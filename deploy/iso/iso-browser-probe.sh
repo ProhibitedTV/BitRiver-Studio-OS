@@ -3,10 +3,9 @@
 # Emit fixed-status fields; never dump browser arguments, URLs or stderr.
 set -u
 browser_uid="$(id -u bitriver-installer 2>/dev/null || printf 'missing')"
-# The old Fedora 44 WebUI helper places its Firefox profile under
-# /run/user/0, while the browser itself runs as bitriver-installer.
-# A root-only parent or inaccessible X display is a plausible blank-screen
-# cause. Detect access failures; do NOT relax directory or X11 permissions.
+# The patched WebUI launcher uses the dedicated installer account's home.
+# Check the actual expected profile, not the obsolete root runtime path.
+# Detect access failures; do NOT relax directory or X11 permissions.
 for sample in $(seq 1 22); do
   firefox=no
   xwayland=no
@@ -36,7 +35,7 @@ for sample in $(seq 1 22); do
       root_runtime_mode="$(stat -c %a /run/user/0 2>/dev/null || printf unavailable)"
     fi
     profile_traversable=no
-    if runuser -u bitriver-installer -- test -x /run/user/0/anaconda/firefox-profile 2>/dev/null; then
+    if runuser -u bitriver-installer -- test -x /var/lib/bitriver-installer-browser/.anaconda/firefox-profile 2>/dev/null; then
       profile_traversable=yes
     fi
     if command -v xdpyinfo >/dev/null 2>&1; then
