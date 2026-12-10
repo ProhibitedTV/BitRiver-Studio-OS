@@ -35,6 +35,26 @@ grep -Fq 'event_name == ' .github/workflows/appliance-iso.yml
 python3 test/appliance/test-iso-layout.py -v
 grep -Fq 'python3 test/appliance/check-iso-layout.py' test/appliance/build-iso-candidate.sh
 test -s deploy/iso/Containerfile
+test -s deploy/iso/patch-webui-profile.py
+python3 - <<'PY'
+import runpy
+patch = runpy.run_path("deploy/iso/patch-webui-profile.py")["patch"]
+old = ('    FIREFOX_PROFILE_PATH="${XDG_RUNTIME_DIR}/anaconda/firefox-profile"\n'
+       '        rm -rf ${FIREFOX_PROFILE_PATH}\n')
+new = patch(old)
+assert '/var/lib/bitriver-installer-browser/.anaconda/firefox-profile' in new
+assert 'pkexec --user "${INSTALLER_USER}" rm -rf -- "${FIREFOX_PROFILE_PATH}"' in new
+assert '!= bitriver-installer' in new
+for unexpected in ("unrecognized", old + old, new):
+    try:
+        patch(unexpected)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unexpected launcher layout accepted")
+PY
+grep -Fq 'python3 /tmp/patch-webui-profile.py /usr/libexec/anaconda/webui-desktop' deploy/iso/Containerfile
+grep -Fq 'test -x /var/lib/bitriver-installer-browser/.anaconda/firefox-profile' deploy/iso/iso-browser-probe.sh
 test -s deploy/iso/99-bitriver-browser.conf
 grep -Fxq 'webui_web_engine = firefox' deploy/iso/99-bitriver-browser.conf
 grep -Fq 'COPY deploy/iso/99-bitriver-browser.conf /etc/anaconda/conf.d/99-bitriver-browser.conf' deploy/iso/Containerfile
