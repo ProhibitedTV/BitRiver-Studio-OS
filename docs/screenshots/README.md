@@ -29,4 +29,10 @@ test QCOW2 disks, or live stream secrets alongside images.
 
 ### Capture freshness
 
-The committed screenshots record source revision `014b7be6398005cf0baeaa4bca4ffd16b2fa9aa8` and successful [capture run 44237870079](https://github.com/ProhibitedTV/BitRiver-Studio-OS/actions/runs/44237870079). They demonstrate a real historical running appliance, not the current main revision. After the Fedora base recovery in PR #27, refresh the capture from the reconciled branch; preserve this provenance until a new capture succeeds.
+The authoritative source revision and successful capture run for the current
+PNGs are recorded in [real/PROVENANCE.md](real/PROVENANCE.md), which the
+capture workflow regenerates alongside the images. Do not duplicate those
+values here: they become stale after an automated recapture. The December
+10 capture was produced after the Fedora 44 base recovery in PR #27.
+A capture represents its recorded guest revision, not necessarily current
+main, physical hardware, or an installed desktop.
