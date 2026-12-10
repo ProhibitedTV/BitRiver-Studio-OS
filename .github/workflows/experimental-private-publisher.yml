@@ -1,0 +1,28 @@
+name: experimental-private-publisher
+
+on:
+  pull_request:
+    paths:
+      - 'experiments/private-publisher/**'
+      - '.github/workflows/experimental-private-publisher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  loopback-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native remux development dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc pkg-config libavformat-dev libavcodec-dev libavutil-dev ffmpeg
+      - name: Compile experimental worker
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -O2 experiments/private-publisher/publisher.c \
+            -o "$RUNNER_TEMP/private-publisher" $(pkg-config --cflags --libs libavformat libavcodec libavutil)
+      - name: Verify local-only remux and credential handling
+        run: python3 experiments/private-publisher/test-loopback.py "$RUNNER_TEMP/private-publisher"
