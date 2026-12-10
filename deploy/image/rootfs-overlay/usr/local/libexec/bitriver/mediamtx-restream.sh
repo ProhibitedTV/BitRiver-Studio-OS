@@ -14,7 +14,8 @@ fi
 # Parse and validate the entire sidecar before assembling any output. A jq
 # failure inside process substitution is otherwise invisible to the parent
 # shell and can leave a partial list of destinations.
-if ! enabled_destinations="$(jq -c '
+if ! enabled_destinations="$(jq -sc '
+  if length != 1 then error("expected exactly one sidecar document") else .[0] end |
   if type != "object" then error("invalid sidecar")
   elif (.publishDestinations | type) != "array" then error("invalid destinations")
   elif any(.publishDestinations[]; type != "object") then error("invalid destination")
