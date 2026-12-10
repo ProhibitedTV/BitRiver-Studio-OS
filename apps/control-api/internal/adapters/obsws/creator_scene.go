@@ -77,7 +77,13 @@ func (client *Client) InstallBrowserScene(ctx context.Context, sceneName, inputN
 	if err := decodeJSON(scenesJSON, &scenes); err != nil {
 		return fmt.Errorf("decode OBS scenes: %w", err)
 	}
+	if scenes.Scenes == nil {
+		return fmt.Errorf("cannot verify OBS name collisions: GetSceneList omitted a valid list")
+	}
 	for _, scene := range scenes.Scenes {
+		if strings.TrimSpace(scene.Name) == "" {
+			return fmt.Errorf("cannot verify OBS name collisions: GetSceneList returned an empty sceneName")
+		}
 		if scene.Name == sceneName {
 			return adapters.ErrSceneInstallCollision
 		}
@@ -90,14 +96,20 @@ func (client *Client) InstallBrowserScene(ctx context.Context, sceneName, inputN
 	if err := decodeJSON(inputsJSON, &inputs); err != nil {
 		return fmt.Errorf("decode OBS inputs: %w", err)
 	}
+	if inputs.Inputs == nil {
+		return fmt.Errorf("cannot verify OBS name collisions: GetInputList omitted a valid list")
+	}
 	for _, input := range inputs.Inputs {
+		if strings.TrimSpace(input.Name) == "" {
+			return fmt.Errorf("cannot verify OBS name collisions: GetInputList returned an empty inputName")
+		}
 		if input.Name == inputName {
 			return adapters.ErrSceneInstallCollision
 		}
 	}
 
 	if _, err := connection.request("CreateScene", map[string]any{"sceneName": sceneName}); err != nil {
-		return fmt.Errorf("create OBS scene: %w", err)
+		return fmt.Errorf("create OBS scene failed; inspect OBS before retrying because creation may have succeeded: %w", err)
 	}
 	_, err = connection.request("CreateInput", map[string]any{
 		"sceneName": sceneName,
