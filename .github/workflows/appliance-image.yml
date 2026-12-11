@@ -62,6 +62,12 @@ jobs:
             -v "$PWD/experiments/private-publisher/test-loopback.py:/tmp/test-loopback.py:ro" \
             bitriver/studio-os:ci /tmp/test-loopback.py /usr/local/libexec/bitriver/bitriver-private-publisher
 
+      - name: Install runner-only H.264 fixture encoder
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -F 'libx264' >/dev/null
+
       - name: Prove isolated MediaMTX dual-output lifecycle
         run: |
           # Generate a disposable H.264/AAC fixture on the runner; Fedora
