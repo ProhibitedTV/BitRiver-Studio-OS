@@ -66,6 +66,16 @@ assert "xhost -SI:localuser:bitriver-installer" in candidate
 assert "MOZ_ENABLE_WAYLAND=0" in candidate
 assert '!= bitriver-installer' in candidate
 assert "dedicated account cannot connect" in candidate
+assert 'XAUTHORITY="$BITRIVER_ROOT_AUTH"' in candidate
+assert 'env -u XAUTHORITY' in candidate
+authority = runpy.run_path("deploy/iso/find-xwayland-authority.py")["authority_argument"]
+args = ["/usr/bin/Xwayland", ":1", "-auth", "/run/user/0/.example"]
+assert authority(args, ":1.0") == "/run/user/0/.example"
+assert authority(args, ":2") is None
+assert authority(args, "remote:1") is None
+assert authority(args + ["-auth", "/tmp/other"], ":1") is None
+assert authority(["Xwayland", ":1", "-auth"], ":1") is None
+
 for unknown in ("unrecognized", fixture + fixture, candidate):
     try:
         patch(unknown)
