@@ -45,6 +45,7 @@ RUN python3 /tmp/patch-webui-profile.py /usr/libexec/anaconda/webui-desktop \
     && rm /tmp/patch-webui-profile.py
 
 # Live-installer-only, dedicated account grant; no production display ACL change.
+COPY deploy/iso/find-xwayland-authority.py /usr/libexec/bitriver/find-xwayland-authority.py
 COPY deploy/iso/patch-webui-display.py /tmp/patch-webui-display.py
 RUN python3 /tmp/patch-webui-display.py /usr/libexec/anaconda/webui-desktop \
     && bash -n /usr/libexec/anaconda/webui-desktop \
