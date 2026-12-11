@@ -25,9 +25,17 @@ LOCAL_LAUNCH = r'''    # BitRiver live installer: only the dedicated browser acc
         exit 1
     fi
     BITRIVER_X11_GRANTED=0
+    BITRIVER_ROOT_AUTH=""
+    bitriver_xhost() {
+        if [[ -n "$BITRIVER_ROOT_AUTH" ]]; then
+            timeout 5 env XAUTHORITY="$BITRIVER_ROOT_AUTH" DISPLAY="$DISPLAY" xhost "$@"
+        else
+            timeout 5 xhost "$@"
+        fi
+    }
     bitriver_revoke_x11() {
         if [[ "$BITRIVER_X11_GRANTED" == 1 ]]; then
-            if timeout 5 xhost -SI:localuser:bitriver-installer >/dev/null 2>&1; then
+            if bitriver_xhost -SI:localuser:bitriver-installer >/dev/null 2>&1; then
                 bitriver_display_stage "scoped grant revoked"
             else
                 bitriver_display_stage "scoped grant revocation failed"
@@ -37,7 +45,15 @@ LOCAL_LAUNCH = r'''    # BitRiver live installer: only the dedicated browser acc
     }
     trap 'bitriver_revoke_x11; rm -rf -- "$BROWSER_HOME"' EXIT
     if ! timeout 5 runuser -u bitriver-installer -- env -u XAUTHORITY DISPLAY="$DISPLAY" xdpyinfo >/dev/null 2>&1; then
-        if ! timeout 5 xhost +SI:localuser:bitriver-installer >/dev/null 2>&1; then
+        if ! bitriver_xhost >/dev/null 2>&1; then
+            if ! BITRIVER_ROOT_AUTH="$(python3 /usr/libexec/bitriver/find-xwayland-authority.py "$DISPLAY")" ||
+                  ! bitriver_xhost >/dev/null 2>&1; then
+                bitriver_display_stage "root display authorization unavailable"
+                exit 1
+            fi
+            bitriver_display_stage "root display authorization verified"
+        fi
+        if ! bitriver_xhost +SI:localuser:bitriver-installer >/dev/null 2>&1; then
             bitriver_display_stage "scoped grant failed"
             exit 1
         fi
@@ -48,8 +64,12 @@ LOCAL_LAUNCH = r'''    # BitRiver live installer: only the dedicated browser acc
         exit 1
     fi
     bitriver_display_stage "dedicated account verified"
+    bitriver_browser_environment=()
+    for setting in "${user_environment[@]}"; do
+        [[ "$setting" == XAUTHORITY=* ]] || bitriver_browser_environment+=("$setting")
+    done
     HOME="$BROWSER_HOME" XDG_CURRENT_DESKTOP=GNOME \
-    pkexec --user "$INSTALLER_USER" env "${user_environment[@]}" DISPLAY="$DISPLAY" MOZ_ENABLE_WAYLAND=0 "${BROWSER[@]}" http://"$WEBUI_ADDRESS""$URL_PATH" &'''
+    pkexec --user "$INSTALLER_USER" env -u XAUTHORITY "${bitriver_browser_environment[@]}" DISPLAY="$DISPLAY" MOZ_ENABLE_WAYLAND=0 "${BROWSER[@]}" http://"$WEBUI_ADDRESS""$URL_PATH" &'''
 
 def patch(source: str) -> str:
     replacements = (
