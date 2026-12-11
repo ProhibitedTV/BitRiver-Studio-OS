@@ -8,8 +8,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"syscall"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/bitriver/studio-os/apps/control-api/internal/adapters"
@@ -37,7 +37,8 @@ func main() {
 	updateStatusPath := flag.String("update-status-path", "", "path to appliance update status JSON")
 	adapterMode := flag.String("adapter-mode", "mock", "adapter mode: mock or appliance")
 	obsWebsocketURL := flag.String("obs-websocket-url", "ws://127.0.0.1:4455", "OBS websocket endpoint")
-	obsWebsocketPassword := flag.String("obs-websocket-password", "", "OBS websocket password")
+	obsWebsocketPassword := flag.String("obs-websocket-password", "", "OBS websocket password (legacy; prefer private file)")
+	obsWebsocketPasswordFile := flag.String("obs-websocket-password-file", "", "private OBS websocket password file")
 	mediamtxURL := flag.String("mediamtx-url", "http://127.0.0.1:9997", "MediaMTX API base URL")
 	mediamtxConfigPath := flag.String("mediamtx-config-path", "/etc/mediamtx/mediamtx.yml", "path to the managed MediaMTX configuration file")
 	mediamtxDestinationsPath := flag.String("mediamtx-destinations-path", "/etc/bitriver/mediamtx-destinations.json", "path to the managed MediaMTX destinations sidecar")
@@ -48,6 +49,18 @@ func main() {
 	flag.Parse()
 
 	logger := newLogger(*logFormat)
+	if *obsWebsocketPasswordFile != "" {
+		if *obsWebsocketPassword != "" {
+			logger.Error("OBS password flag and password file are mutually exclusive")
+			os.Exit(1)
+		}
+		password, err := readOBSWebsocketPassword(*obsWebsocketPasswordFile)
+		if err != nil {
+			logger.Error("OBS websocket password file rejected")
+			os.Exit(1)
+		}
+		*obsWebsocketPassword = password
+	}
 	if *adapterMode == "appliance" && *operatorCredentialsPath == "" {
 		logger.Error("appliance mode requires operator credentials")
 		os.Exit(1)
