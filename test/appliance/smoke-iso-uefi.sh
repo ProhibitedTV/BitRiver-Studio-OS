@@ -23,8 +23,13 @@ done
 [[ -s "$code" && -s "$vars" ]] || { echo "OVMF 4M firmware unavailable" >&2; exit 1; }
 
 tmp="$(mktemp -d /tmp/bitriver-iso-uefi.XXXXXXXX)"
+qemu_pid=""
 cleanup() {
   local result=$?
+  if [[ -n "$qemu_pid" ]]; then
+    kill "$qemu_pid" 2>/dev/null || true
+    wait "$qemu_pid" 2>/dev/null || true
+  fi
   # If the guest exited or rebooted before the 615-second capture, preserve
   # serial/virtio logs for the always-uploaded failure evidence artifact.
   # Never copy the ISO, VM disk, or operator credentials.
@@ -37,13 +42,12 @@ cleanup() {
       [[ ! -f "$tmp/$stage.ppm" ]] ||
         cp "$tmp/$stage.ppm" "$repo_root/artifacts/iso-evidence/uefi-boot-capture-$stage.ppm" || true
     done
-    echo "ISO smoke failed; captured available guest logs and frames for CI diagnosis." >&2
-  fi
-  if [[ -e "$tmp/qemu.pid" ]]; then
-    pid="$(cat "$tmp/qemu.pid" || true)"
-    if [[ "$pid" =~ ^[0-9]+$ ]]; then
-      kill "$pid" 2>/dev/null || true
+    [[ ! -f "$tmp/qemu-stderr.log" ]] ||
+      cp "$tmp/qemu-stderr.log" "$repo_root/artifacts/iso-evidence/qemu-stderr.log" || true
+    if [[ -f "$tmp/serial.log" ]]; then
+      grep -Eo "BITRIVER_ISO_DISPLAY (invalid installer session|root display authorization unavailable|root display authorization verified|scoped grant failed|dedicated account cannot connect|dedicated account verified|scoped grant revoked|scoped grant revocation failed)" "$tmp/serial.log" | tail -n 12 || true
     fi
+    echo "ISO smoke failed; captured available guest logs and frames for CI diagnosis." >&2
   fi
   rm -rf "$tmp"
 }
@@ -69,7 +73,17 @@ qemu-system-x86_64 \
   -chardev "file,id=anacondalog,path=$tmp/anaconda-virtio.log" \
   -device virtio-serial-pci \
   -device "virtserialport,chardev=anacondalog,name=org.fedoraproject.anaconda.log.0" \
-  -pidfile "$tmp/qemu.pid" -daemonize
+  > "$tmp/qemu-stderr.log" 2>&1 &
+qemu_pid=$!
+
+require_guest_alive() {
+  if ! kill -0 "$qemu_pid" 2>/dev/null; then
+    local status=0
+    wait "$qemu_pid" || status=$?
+    echo "FAIL: installer guest exited, shut down, or reset before probe capture (QEMU exit $status)." >&2
+    return 1
+  fi
+}
 
 # Capture three stages of UEFI progress, not just "QEMU is running".
 # On GH-hosted runners TCG may boot very slowly without /dev/kvm.
@@ -88,26 +102,16 @@ capture_screen() {
 }
 
 sleep 75
-test -s "$tmp/qemu.pid"
-kill -0 "$(cat "$tmp/qemu.pid")" || {
-  echo "FAIL: installer guest exited, shut down, or reset before probe capture." >&2
-  exit 1
-}
+require_guest_alive
 capture_screen "$tmp/early.ppm"
 sleep 140
-kill -0 "$(cat "$tmp/qemu.pid")" || {
-  echo "FAIL: installer guest exited, shut down, or reset before probe capture." >&2
-  exit 1
-}
+require_guest_alive
 capture_screen "$tmp/mid.ppm"
 # Under TCG (no KVM), startup may be slow; the third capture at ~615s
 # observes startup beyond the first systemd and Plymouth service events.
 # This is still NOT an installer UI / installation / reboot proof.
 sleep 400
-kill -0 "$(cat "$tmp/qemu.pid")" || {
-  echo "FAIL: installer guest exited, shut down, or reset before probe capture." >&2
-  exit 1
-}
+require_guest_alive
 capture_screen "$tmp/later.ppm"
 
 cp "$tmp/early.ppm" "$repo_root/artifacts/iso-evidence/uefi-boot-capture-early.ppm"
