@@ -25,37 +25,22 @@ if ! enabled_destinations="$(jq -sc '
   echo "media destinations sidecar is invalid" >&2; exit 1
 fi
 
+# Managed destinations never reach the legacy FFmpeg tee URL construction.
+# The supervisor validates the complete plan and currently allows only
+# explicitly enabled local loopback destinations. Mixed plans fail closed.
+if jq -e 'any(.publishDestinations[]; .enabled == true and
+  (.streamKeyFile != null and .streamKeyFile != ""))' "$DESTINATIONS_PATH" >/dev/null 2>&1; then
+  exec /usr/bin/python3 /usr/local/libexec/bitriver/private-publisher-supervisor.py "$DESTINATIONS_PATH" "$SOURCE_URL"
+fi
+
 OUTPUTS=()
-has_private_key=0
 while IFS= read -r destination; do
   [[ -n "$destination" ]] || continue
-  id="$(jq -er '.id' <<< "$destination")"
   protocol="$(jq -er '.protocol' <<< "$destination")"
   target="$(jq -er '.targetUrl' <<< "$destination")"
-  stream_key_file="$(jq -r '.streamKeyFile // ""' <<< "$destination")"
-  if [[ -n "$stream_key_file" ]]; then
-    # Keep the key off the versioned config API and MediaMTX sidecar.
-    # No arbitrary read paths, symlinks, or shell/tee metacharacters.
-    if [[ ! "$id" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ||
-          "$protocol" != "rtmp" ||
-          "$stream_key_file" != "/var/lib/bitriver/secrets/stream-keys/$id" ||
-          -L "$stream_key_file" || ! -f "$stream_key_file" || ! -r "$stream_key_file" ]]; then
-      echo "RTMP credential reference is invalid or unreadable for destination $id" >&2; exit 1
-    fi
-    mode="$(stat -c '%a' "$stream_key_file")"
-    if [[ "$mode" != "600" ]]; then
-      echo "RTMP credential must have file permissions 0600 for destination $id" >&2; exit 1
-    fi
-    IFS= read -r secret < "$stream_key_file" || [[ -n "${secret:-}" ]]
-    if [[ ! "${secret:-}" =~ ^[A-Fa-f0-9]{48}$ ]]; then
-      echo "RTMP credential has an invalid BitRiver-Live key format for destination $id" >&2; exit 1
-    fi
-    if [[ ! "$target" =~ ^rtmps?://[^[:space:]\|\[\]?#]+/[^[:space:]\|\[\]?#]+$ ]]; then
-      echo "Invalid RTMP server URL for destination $id" >&2; exit 1
-    fi
-    target="${target%/}/$secret"
-    has_private_key=1
-    unset secret
+  # Never construct a key-bearing publish URL here, including on reload.
+  if ! jq -e '.streamKeyFile == null or .streamKeyFile == ""' <<< "$destination" >/dev/null; then
+    echo "Managed output cannot use legacy restream worker" >&2; exit 1
   fi
   case "$protocol" in
     rtmp) OUTPUTS+=("[f=flv:onfail=ignore]$target");;
@@ -70,13 +55,7 @@ fi
 TEE_TARGETS="$(printf '%s|' "${OUTPUTS[@]}")"
 TEE_TARGETS="${TEE_TARGETS%|}"
 
-# ffmpeg currently needs publish URLs on its process argv. Until a private
-# output worker removes that exposure, do not run this on untrusted multi-user
-# machines or claim stream-key isolation from local process inspection.
-# Avoid printing credential-bearing ffmpeg diagnostics to the system journal.
-if [[ "$has_private_key" -eq 1 ]]; then
-  exec ffmpeg -nostdin -hide_banner -loglevel quiet -fflags +genpts \
-    -i "$SOURCE_URL" -map 0:v? -map 0:a? -c copy -f tee "$TEE_TARGETS"
-fi
+# Legacy explicit destinations are unchanged. Their configured target URLs
+# still appear in process arguments; this does not provide secret isolation.
 exec ffmpeg -nostdin -hide_banner -loglevel warning -fflags +genpts \
   -i "$SOURCE_URL" -map 0:v? -map 0:a? -c copy -f tee "$TEE_TARGETS"

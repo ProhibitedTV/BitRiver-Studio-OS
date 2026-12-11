@@ -81,3 +81,24 @@ connection or credential read. There is no automatic plaintext fallback.
 Plain RTMP is not encrypted and remains appropriate only for isolated
 acceptance or explicitly trusted local transport. Never enable external
 production publishing on the basis of this experimental proof.
+
+## Supervised local publishing candidate
+
+The draft supervisor candidate removes managed-key expansion from the legacy
+FFmpeg restream hook. An explicitly enabled managed destination is routed to
+an independent native worker; only the key-file reference is passed on argv.
+The supervisor never reads key contents. It validates the entire plan before
+starting children, requires an owned 0700 canonical secret directory and
+owned regular 0600 files, and limits the plan to eight enabled destinations.
+Only literal loopback RTMP receivers on a separate explicit port and /live
+are allowed. Remote managed targets (including RTMPS) and mixed legacy/managed
+plans fail closed; there is no fallback to the old credential-bearing path.
+Legacy destinations without managed keys remain unchanged and their configured
+URLs are not protected from process inspection.
+
+The candidate supervises each child separately, retries with bounded exponential
+backoff (1–30 seconds), and terminates then kills remaining children on shutdown.
+The test fixtures cover plan validation and simulated child shutdown. Native
+MediaMTX runOnReady lifecycle, actual multiple receiver behavior, retry timing,
+worker death, guest stop/reload, API/UI readiness and trusted TLS remain gates.
+Do not integrate into main or enable external publishing until those gates pass.
