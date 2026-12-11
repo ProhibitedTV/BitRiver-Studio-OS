@@ -45,7 +45,7 @@ cleanup() {
     [[ ! -f "$tmp/qemu-stderr.log" ]] ||
       cp "$tmp/qemu-stderr.log" "$repo_root/artifacts/iso-evidence/qemu-stderr.log" || true
     if [[ -f "$tmp/serial.log" ]]; then
-      grep -Eo "BITRIVER_ISO_DISPLAY (invalid installer session|scoped grant failed|dedicated account cannot connect|dedicated account verified|scoped grant revoked|scoped grant revocation failed)" "$tmp/serial.log" | tail -n 12 || true
+      grep -Eo "BITRIVER_ISO_DISPLAY (invalid installer session|root display authorization unavailable|root display authorization verified|scoped grant failed|dedicated account cannot connect|dedicated account verified|scoped grant revoked|scoped grant revocation failed)" "$tmp/serial.log" | tail -n 12 || true
     fi
     echo "ISO smoke failed; captured available guest logs and frames for CI diagnosis." >&2
   fi
